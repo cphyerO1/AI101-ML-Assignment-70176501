@@ -1,0 +1,34 @@
+# Raw datasets (keep data/README.md tracked per assignment spec)
+**/data/*
+!**/data/README.md
+
+# Large model checkpoints & weights (> 50 MB rule)
+*.pt
+*.pth
+*.h5
+*.keras
+*.onnx
+*.safetensors
+*.bin
+*.pkl
+*.joblib
+
+# Python virtual environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Assignment reference PDFs (optional local files)
+Assignment_ML_Three_Data_Modalities*.pdf
+Report_Template_Two_Column*.pdf
+
+# Environment variables & local secrets (NEVER commit!)
+.env
+.env.*
+
+# OS files
+.DS_Store
+Thumbs.db
