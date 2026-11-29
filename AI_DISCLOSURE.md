@@ -13,3 +13,12 @@ I used **Google Gemini (Antigravity IDE Assistant)** for structuring `scikit-lea
 - Boilerplate code for `Pipeline` / `GridSearchCV` evaluation, Matplotlib/Seaborn subplots in `A1_notebook.ipynb`, and two-column LaTeX/PDF formatting in `A1_Breast_Cancer_Diagnosis/report/`.
 
 I verified this content by running `A1_notebook.ipynb` end-to-end, checking leakage prevention against `scikit-learn` documentation and AI-101 course slides, and cross-checking every reported metric, table, and figure against the saved notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+---
+
+## Task A2 — Predicting Concrete Compressive Strength
+
+I used **Google Gemini (Antigravity IDE Assistant)** for structuring `scikit-learn` regression pipelines, plotting code, and formatting the two-column IEEE report layout. The following parts were generated or substantially assisted by AI:
+- Pipeline and `GridSearchCV` comparison boilerplate across raw and engineered feature sets in `A2_notebook.ipynb`, diagnostic Matplotlib subplots, and two-column LaTeX/PDF formatting in `A2_Concrete_Strength/report/`.
+
+I verified this content by running `A2_notebook.ipynb` end-to-end, confirming zero data leakage against `scikit-learn` documentation and course lecture notes, and checking every reported metric (`MAE`, `RMSE`, `R2`, and CV scores) against notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
