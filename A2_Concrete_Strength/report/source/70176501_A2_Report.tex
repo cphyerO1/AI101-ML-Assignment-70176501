@@ -74,16 +74,16 @@ Polynomial + Ridge and Gradient Boosting were tuned via 5-fold \texttt{GridSearc
 
 \begin{table}[h!]
 \centering
-\caption{Hyperparameter search spaces and selected settings (Engineered).}
+\caption{5-fold CV hyperparameter tuning on \texttt{X\_train} (Engineered).}
 \scriptsize
-\begin{tabular}{@{}lll@{}}
+\begin{tabular}{@{}llll@{}}
 \toprule
-\textbf{Model} & \textbf{Search Space (5-Fold CV)} & \textbf{Selected} \\
+\textbf{Model} & \textbf{Search Space} & \textbf{Selected} & \textbf{Untuned $\to$ Tuned CV} \\
 \midrule
-Linear Reg. & No hyperparameters (OLS baseline) & Default \\
-Poly + Ridge & deg $\in \{2,3\}$, $\alpha \in \{0.1..100\}$ & deg $=3$, $\alpha=10$ \\
-Grad.\ Boost & trees $\in \{150,300\}$, $d \in \{3..5\}$, lr $\in \{.05,.1\}$ & $300$, $d=4$, lr $=0.1$ \\
-MLPRegressor & Hidden $(128,64)$, Adam, early stop & max\_iter $=1500$ \\
+Linear Reg.\ (Base) & None (OLS) & Default & $7.060$ MPa (untuned) \\
+Poly+Ridge (Tuned) & deg $\in \{2,3\}$, $\alpha \in \{.1..100\}$ & deg$=3, \alpha=10$ & $5.813 \to \mathbf{4.862}$ MPa \\
+Grad.\ Boost (Tuned) & $N \in \{150,300\}, d \in \{3..5\}$, lr & $300, d=4$, lr$=.1$ & $5.446 \to \mathbf{4.699}$ MPa \\
+MLP $(128,64)$ & ReLU, Adam, early stop & max\_iter$=1500$ & $5.137$ MPa (untuned) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -100,15 +100,15 @@ Table 3 compares all four models with and without engineered features on the tes
 \toprule
 \textbf{Set} & \textbf{Model} & \textbf{MAE} & \textbf{RMSE} & $\mathbf{R^2}$ & \textbf{CV RMSE} \\
 \midrule
-Raw & Linear Reg. & 7.746 & 9.797 & 0.6276 & $10.63 \pm 0.48$ \\
-Raw & Poly + Ridge & 4.930 & 7.094 & 0.8047 & $6.22 \pm 0.51$ \\
+Raw & Linear Reg.\ (Base) & 7.746 & 9.797 & 0.6276 & $10.63 \pm 0.48$ \\
+Raw & Poly+Ridge (Tuned) & 4.930 & 7.094 & 0.8047 & $6.22 \pm 0.51$ \\
 Raw & MLP $(128,64)$ & 4.563 & 6.054 & 0.8578 & $5.67 \pm 0.67$ \\
-Raw & Grad.\ Boost & 3.193 & 4.690 & 0.9146 & $4.77 \pm 0.41$ \\
+Raw & Grad.\ Boost (Tuned) & 3.193 & 4.690 & 0.9146 & $4.77 \pm 0.41$ \\
 \midrule
-Eng. & Linear Reg. & 5.295 & 6.562 & 0.8329 & $7.06 \pm 0.53$ \\
-Eng. & Poly + Ridge & 4.075 & 5.776 & 0.8705 & $4.86 \pm 0.52$ \\
+Eng. & Linear Reg.\ (Base) & 5.295 & 6.562 & 0.8329 & $7.06 \pm 0.53$ \\
+Eng. & Poly+Ridge (Tuned) & 4.075 & 5.776 & 0.8705 & $4.86 \pm 0.52$ \\
 Eng. & MLP $(128,64)$ & 3.854 & 5.352 & 0.8888 & $5.14 \pm 0.52$ \\
-Eng. & \textbf{Grad.\ Boost} & \textbf{2.708} & \textbf{4.041} & \textbf{0.9366} & $\mathbf{4.70 \pm 0.31}$ \\
+Eng. & \textbf{Grad.\ Boost (Tuned)} & \textbf{2.708} & \textbf{4.041} & \textbf{0.9366} & $\mathbf{4.70 \pm 0.31}$ \\
 \bottomrule
 \end{tabular}
 \end{table}
