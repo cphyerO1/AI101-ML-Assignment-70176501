@@ -6,10 +6,10 @@
 
 ---
 
-## Disclosure Statement (Template Updated Per Task)
+## Task A1 — Breast Cancer Diagnosis from Cell-Nucleus Measurements
 
-I used **Google Gemini (Antigravity IDE Assistant)** for setting up the repository folder structure, writing dataset download/verification utilities, assisting with `scikit-learn` / PyTorch pipeline boilerplate and debugging, and formatting LaTeX report templates. The following parts were generated or substantially assisted by AI:
-- Repository setup scripts (`scripts/download_datasets.py`, `scripts/verify_datasets.py`) and `data/README.md` documentation.
-- Notebook pipeline scaffolding, plotting code, and IEEE two-column LaTeX formatting (detailed task-by-task as each task is completed).
+I used **Google Gemini (Antigravity IDE Assistant)** for structuring `scikit-learn` pipeline boilerplate, plotting code, and formatting the IEEE two-column report layout. The following parts were generated or substantially assisted by AI:
+- Repository download/verification utilities (`scripts/download_datasets.py`, `scripts/verify_datasets.py`) and `data/README.md`.
+- Boilerplate code for `Pipeline` / `GridSearchCV` evaluation, Matplotlib/Seaborn subplots in `A1_notebook.ipynb`, and two-column LaTeX/PDF formatting in `A1_Breast_Cancer_Diagnosis/report/`.
 
-I verified this content by executing every notebook from top to bottom, inspecting all dataset statistics, cross-checking preprocessing pipelines for zero data leakage against course lecture materials and official `scikit-learn` / PyTorch / Hugging Face documentation, and confirming that every metric and figure in each report matches the executed notebook outputs. All experiments, results and analysis in this repository and its reports were produced and checked by me, and I take full responsibility for this work.
+I verified this content by running `A1_notebook.ipynb` end-to-end, checking leakage prevention against `scikit-learn` documentation and AI-101 course slides, and cross-checking every reported metric, table, and figure against the saved notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.

@@ -29,6 +29,10 @@ Report_Template_Two_Column*.pdf
 .env
 .env.*
 
+# Private personal study notes (local only — NEVER push to GitHub!)
+STUDY_NOTES_PRIVATE/
+*_PRIVATE*
+
 # OS files
 .DS_Store
 Thumbs.db
