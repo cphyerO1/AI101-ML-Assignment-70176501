@@ -8,7 +8,9 @@
 
 ## Local Files in `data/`
 - `dry_bean.csv` — Clean CSV converted from the official UCI dataset (13,611 rows × 17 columns).
+- `splits/train.csv` (`9,527` rows, 70%), `splits/val.csv` (`2,042` rows, 15%), & `splits/test.csv` (`2,042` rows, 15%) — Exact stratified split files exported automatically by `A3_notebook.ipynb` (`SEED = 42`).
 - `DryBeanDataset/` — Original raw `.xlsx` / `.arff` files from UCI.
+- *(Google Colab Note: If `A3_notebook.ipynb` is opened directly on Google Colab where `data/` is empty, Cell 2 automatically downloads the official Dry Bean archive and exports `data/splits/train.csv`, `val.csv`, and `test.csv`.)*
 
 ## How to Download
 ```bash

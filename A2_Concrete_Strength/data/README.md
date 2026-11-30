@@ -8,7 +8,9 @@
 
 ## Local Files in `data/`
 - `concrete_data.csv` — Clean CSV converted from the official UCI dataset (1,030 rows × 9 columns).
+- `splits/train_raw.csv` (`824` rows, 80%), `splits/test_raw.csv` (`206` rows, 20%), `splits/train_engineered.csv` (`824` rows × 11 cols), & `splits/test_engineered.csv` (`206` rows × 11 cols) — Exact split files exported automatically by `A2_notebook.ipynb` (`SEED = 42`).
 - `Concrete_Data.xls` — Original raw UCI spreadsheet.
+- *(Google Colab Note: If `A2_notebook.ipynb` is opened directly on Google Colab where `data/` is empty, Cell 2 automatically downloads the official UCI CSV and exports all `data/splits/*.csv` files.)*
 
 ## How to Download
 ```bash
