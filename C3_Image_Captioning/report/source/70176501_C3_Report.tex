@@ -1,0 +1,121 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+\usepackage[margin=1.2cm,top=1.15cm,bottom=1.15cm]{geometry}
+\usepackage{times}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{hyperref}
+
+\setlength{\columnsep}{0.5cm}
+\captionsetup{font=footnotesize,labelfont=bf,skip=2pt}
+\hypersetup{colorlinks=true,urlcolor=blue,citecolor=black,linkcolor=black}
+
+\title{\vspace{-0.8cm}\large\textbf{Task C3: Image Captioning with Frozen ResNet-50 \& LSTM Decoders (Merge vs.\ Spatial Attention)}\vspace{-0.2cm}}
+\author{\small Muhammad Qasim \quad|\quad Roll No.\ 70176501 \quad|\quad Section C \\
+\footnotesize Department of Intelligent Systems, The University of Lahore \quad|\quad Instructor: Dr.\ Muhammad Awais \\
+\footnotesize Repository: \url{https://github.com/cphyerO1/AI101-ML-Assignment-70176501}\vspace{-0.4cm}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section*{1. Introduction}
+Automatic image captioning bridges computer vision and natural-language generation by translating raw pixel arrays into fluent English descriptions, powering assistive screen readers and visual search. Partitioning \texttt{Flickr8k} ($8{,}091$ images $\times 5$ captions $= 40{,}455$ pairs) strictly \textbf{by image} ($6{,}000$ train / $1{,}000$ validation / $1{,}091$ test, \texttt{SEED=42}; $0$ image overlap), building a train-only vocabulary ($\text{min\_freq}=5 \rightarrow 2{,}557$ tokens), and caching frozen ImageNet \texttt{ResNet-50} features on a Google Colab Tesla T4 GPU ($71.3$ s), we compare \textbf{Model~1 (Merge Architecture)} against \textbf{Model~2 (Show, Attend and Tell --- $7\times 7$ Spatial Attention)} across Greedy ($k=1$) and Beam Search ($k=3, 5$). Spatial Attention with Beam Search ($k=5$) achieved the highest 5-reference \textbf{Corpus BLEU-1 of 62.10\%} and \textbf{BLEU-4 of 22.21\%} (beating Merge by $+1.56$ BLEU-1 and $+1.31$ BLEU-4), while shrinking distinct test words from $444 \rightarrow 413$ ($16.2\%$ of vocabulary).
+
+\section*{2. Problem Statement}
+Given an RGB image $I \in \mathbb{R}^{3\times 224\times 224}$, multimodal sequence-to-sequence learning estimates $P(\mathbf{y}\mid I)=\prod_{t=1}^{T} P(y_t\mid y_{<t}, I)$ over tokens $\mathbf{y}=(\texttt{<start>},y_1,\dots,\texttt{<end>})$. Performance on all $1{,}091$ test images is measured via multi-reference \textbf{Corpus BLEU-1..4} against all five human captions simultaneously alongside generated \textbf{distinct-word count}.
+
+\section*{3. Dataset Used}
+We use \texttt{Flickr8k} (\texttt{adityajn105/flickr8k}) [1], containing $8{,}091$ everyday photographs paired with five independent crowd-sourced captions ($40{,}455$ total). Splitting rows randomly would place different captions of the same photograph into train and test; we therefore permute unique image filenames (\texttt{SEED=42}) into $6{,}000$ train ($30{,}000$ captions), $1{,}000$ validation ($5{,}000$), and $1{,}091$ test ($5{,}455$).
+
+\section*{4. Preprocessing \& Dataset Statistics}
+Captions are lowercased, stripped of punctuation, and wrapped with \texttt{<start>}/\texttt{<end>}. Table~1 and Figure~1 summarise corpus statistics: training captions average $10.83$ content words (median $10.0$, 95th percentile $18.0$, max $37$). Pruning the $7{,}434$ raw training words at $\text{min\_freq}=5$ retains $2{,}553$ content words ($+4$ special tokens $= 2{,}557$), covering $96.76\%$ of all test tokens ($3.24\%$ \texttt{<unk>}); top content nouns are \textit{dog} ($5{,}981$), \textit{man} ($5{,}331$), \textit{two} ($4{,}201$), \textit{white} ($3{,}017$), and \textit{black} ($2{,}869$).
+
+\begin{table}[h!]
+\centering
+\caption{Flickr8k split-by-image \& vocabulary statistics (\texttt{SEED=42}).}
+\scriptsize
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Verified Value} \\
+\midrule
+Split by image (0 overlap) & 6,000 train / 1,000 val / 1,091 test imgs \\
+Captions per split (5/img) & 30,000 train / 5,000 val / 5,455 test \\
+Train caption length & Mean 10.83w, med 10.0, P95 18.0, max 37 \\
+Vocab ($\text{min\_freq}=5$) & $7{,}434 \rightarrow \mathbf{2{,}557}$ tokens ($96.76\%$ test cov.) \\
+Top content words & \textit{dog} (5,981), \textit{man} (5,331), \textit{two} (4,201) \\
+Frozen \texttt{ResNet-50} cache & $(8091, 2048)$ \& $(8091, 49, 2048)$ in 71.3 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../../figures/C3_eda_and_vocab.png}
+\caption{(a) Caption lengths; (b) top-15 words; (c) $\text{min\_freq}=5$ pruning.}
+\end{figure}
+
+\section*{5. Methodology}
+\textbf{Frozen Encoder:} Using ImageNet-pretrained \texttt{ResNet-50} (\texttt{IMAGENET1K\_V2}) truncated before \texttt{avgpool}, one FP16 pass caches $7\times 7$ spatial grids ($49\times 2048$) and pooled global vectors ($2048$).
+\textbf{Model~1 (Merge [2], $5.32\text{M}$ params):} Projects global image features ($2048\rightarrow 512$, LayerNorm+ReLU), encodes caption prefixes via Embedding ($300$) + 1-layer LSTM ($512$), and concatenates $[\mathbf{h}_t;\mathbf{v}_{\text{img}}]$ ($1024\rightarrow 512\rightarrow 2557$). Early stopping ($\text{patience}=3$) restored Epoch~7 ($\text{Val Loss}=2.6576$, $58.1$ s on T4).
+\textbf{Model~2 (Show, Attend and Tell [3], $7.57\text{M}$ params):} Applies gated Bahdanau attention ($\text{attn}=256$, $\beta_t=\sigma(W_\beta\mathbf{h}_{t-1})$) over the $49$ spatial vectors at each \texttt{LSTMCell} step, restoring Epoch~6 ($\text{Val Loss}=2.6457$, $332.2$ s). Both models are decoded via Greedy ($k=1$) and length-normalised Beam Search ($k=3, 5$; $\alpha=0.7$).
+
+\section*{6. Results and Analysis}
+Table~2 and Figures~2--4 present test results across all $1{,}091$ images.
+
+\begin{table}[h!]
+\centering
+\caption{5-reference test Corpus BLEU-1..4 \& distinct words ($n=1{,}091$).}
+\scriptsize
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Model \& Decoding} & \textbf{B-1} & \textbf{B-2} & \textbf{B-3} & \textbf{B-4} & \textbf{Dist.W} \\
+\midrule
+M1 Merge --- Greedy $k=1$ & 58.30 & 40.93 & 27.88 & 18.84 & 424 \\
+M1 Merge --- Beam $k=3$ & 59.96 & 42.89 & 30.10 & 20.74 & 390 \\
+M1 Merge --- Beam $k=5$ & 60.54 & 43.31 & 30.35 & 20.90 & 392 \\
+\midrule
+M2 Spatial --- Greedy $k=1$ & 59.56 & 42.29 & 29.02 & 19.75 & \textbf{444} \\
+M2 Spatial --- Beam $k=3$ & 61.63 & 44.26 & 31.24 & 21.59 & 422 \\
+\textbf{M2 Spatial --- Beam $k=5$} & \textbf{62.10} & \textbf{44.70} & \textbf{31.78} & \textbf{22.21} & 413 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../../figures/C3_loss_curves.png}
+\caption{Training and validation loss curves for Model 1 and Model 2.}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../../figures/C3_bleu_and_distinct_words.png}
+\caption{(a) Corpus BLEU-1/4 gains vs.\ (b) Beam Search vocabulary collapse.}
+\end{figure}
+
+\begin{figure*}[t!]
+\centering
+\includegraphics[width=\textwidth]{../../figures/C3_six_visual_examples.png}
+\caption{Six held-out test images (top: 3 good; bottom: 3 poor illustrating counting/species, colour/relational, and gender/clothing bias errors).}
+\end{figure*}
+
+\textbf{1. Beam Search vs.\ generic captions:} Beam Search ($k=1\rightarrow 3\rightarrow 5$) raises Model~2 BLEU-4 by $+2.46$ ($19.75\rightarrow 22.21$) and Model~1 by $+2.06$ ($18.84\rightarrow 20.90$), \textit{but} reduces distinct words ($444\rightarrow 413$ in M2; $424\rightarrow 390$ in M1) and unique sentences ($984\rightarrow 912$), confirming that wider beams favour high-prior generic templates.
+\textbf{2. Safe captions \& distinct-word count:} Whereas human references use $3{,}359$ distinct words across the $1{,}091$ test images, neural models use only $390$--$444$ ($15.3\%$--$17.4\%$ of the $2{,}553$-word vocab), repeating safe templates (\textit{``a surfer rides a wave''} $11\times$, \textit{``two dogs run through the grass''} $6\times$) because cross-entropy MLE averages over five diverse phrasings per image, concentrating probability mass on head words (\textit{dog}, \textit{man}, \textit{group}).
+\textbf{3. Common error modes:} Auditing all $1{,}091$ test predictions (M2 $k=3$) reveals \textbf{colour mismatches ($213 = 19.52\%$)}, \textbf{counting errors ($138 = 12.65\%$)}, and \textbf{gender-bias assumptions ($85 = 7.79\%$)}, illustrated in Fig.~4 (herding sheep miscounted as \textit{``three dogs''}, toddler shirt colour/toy hallucination, and backless evening dresses triggering a \textit{``man in a bikini top''} beachwear prior).
+
+\section*{7. Conclusion}
+Spatial $7\times 7$ attention consistently outperforms global Merge pooling across every BLEU order ($+1.31$ BLEU-4) and object-grounding specificity, though MLE + Beam Search induces severe lexical compression.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity assistant) for PyTorch Merge/Spatial-Attention scaffolding, Colab packaging, and IEEE layout formatting. All Tesla T4 runs (\texttt{SEED=42}) and metrics were executed and verified by me against \texttt{C3\_notebook.ipynb}. I take full responsibility for this work.
+
+\begin{thebibliography}{9}
+\footnotesize
+\bibitem{hodosh2013} M.\ Hodosh, P.\ Young, and J.\ Hockenmaier, ``Framing Image Description as a Ranking Task (Flickr8k),'' \textit{JAIR}, vol.\ 47, pp.\ 853--899, 2013.
+\bibitem{tanti2018} M.\ Tanti, A.\ Gatt, and K.\ P.\ Camilleri, ``Where to put the Image in an Image Caption Generator,'' \textit{NLE}, vol.\ 24, pp.\ 467--489, 2018.
+\bibitem{xu2015} K.\ Xu et al., ``Show, Attend and Tell: Neural Image Caption Generation with Visual Attention,'' \textit{ICML}, pp.\ 2048--2057, 2015.
+\end{thebibliography}
+
+\end{document}

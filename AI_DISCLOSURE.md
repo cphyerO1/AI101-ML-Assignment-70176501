@@ -71,3 +71,13 @@ I used **Google Gemini (Antigravity IDE Assistant)** for structuring PyTorch seq
 - Five-stage `OPUS-100` (`en-ur`) cleaning cascade, train-only `SentencePiece` BPE (`8,000` vocab) tokenisation, `2`-layer Bidirectional GRU + Additive Bahdanau Attention training loop (`FP16` mixed precision), Greedy ($k=1$) vs. Beam Search ($k=4$) decoding, and `Helsinki-NLP/opus-mt-en-ur` (`MarianMT`) evaluation cells in `C1_notebook.ipynb`, plus two-column LaTeX/PDF formatting in `C1_English_Urdu_Translation/report/`.
 
 I verified this content by executing `C1_notebook.ipynb` end-to-end on a **Google Colab Tesla T4 GPU** (`SEED = 42`), confirming zero validation/test vocabulary leakage, and cross-checking every reported metric (`sacreBLEU`, `chrF`, validation loss curves, length-bucket scores, attention heatmaps, and ten example translations) against saved notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+
+---
+
+## Task C3 — Image Captioning with a CNN Encoder and an LSTM Decoder
+
+I used **Google Gemini (Antigravity IDE Assistant)** for structuring PyTorch `Merge` and `Show, Attend and Tell` spatial-attention modules, multi-reference `NLTK` BLEU evaluation, and formatting the two-column IEEE report layout. The following parts were generated or substantially assisted by AI:
+- Leak-free split-by-image logic, `min_freq = 5` vocabulary pruning, frozen ImageNet `ResNet-50` feature caching, `MergeCaptioner` and `SpatialAttentionCaptioner` training loops, Greedy vs. Beam Search ($k=3, 5$) decoding, and visual grid plotting in `C3_notebook.ipynb`, plus two-column LaTeX/PDF formatting in `C3_Image_Captioning/report/`.
+
+I verified this content by executing `C3_notebook.ipynb` end-to-end on a **Google Colab Tesla T4 GPU** (`SEED = 42`), confirming zero cross-split image leakage, and cross-checking every reported metric (`BLEU-1..4`, distinct-word counts, validation loss curves, and error counts) against saved notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
