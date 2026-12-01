@@ -1,0 +1,146 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+\usepackage[margin=12.5mm,top=12mm,bottom=12.5mm,columnsep=5.5mm]{geometry}
+\usepackage{mathptmx}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{caption}
+
+\captionsetup{font=footnotesize,labelfont=bf}
+\titlespacing*{\section}{0pt}{5pt}{2pt}
+\titlespacing*{\subsection}{0pt}{3.5pt}{1.5pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2.8pt}
+
+\begin{document}
+
+\twocolumn[{%
+\begin{center}
+{\scriptsize THE UNIVERSITY OF LAHORE \enspace\textbullet\enspace DEPARTMENT OF INTELLIGENT SYSTEMS \enspace\textbullet\enspace AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\\[3pt]
+{\Large\bfseries Task B2: Predicting Wine Critic Scores from Tasting Notes and Metadata}\\[3pt]
+{\small Muhammad Qasim \enspace|\enspace Roll No.\ 70176501 \enspace|\enspace Section C}\\[2pt]
+{\scriptsize Repository: \url{https://github.com/cphyerO1/AI101-ML-Assignment-70176501} \enspace|\enspace Instructor: Dr.\ Muhammad Awais, AI Architect}\\[4pt]
+\rule{\textwidth}{0.8pt}\vspace{4pt}
+\end{center}
+}]
+
+\section*{1. Introduction}
+Professional wine critic scores synthesise objective bottle provenance (price, grape variety, region, winery, critic) with expressive sensory tasting notes. After removing \textbf{9,983 exact duplicate reviews} from the \textit{WineEnthusiast} corpus ($129{,}971 \rightarrow 119{,}988$ unique reviews), we build a leakage-free multi-modal regression pipeline combining 422 structured metadata features with 20,002 tasting-note TF-IDF and length features across a Mean Baseline, Ridge Regression, LinearSVR, and LightGBM. All three learned models achieved $R^2 \approx 0.789$ on the 11,999-review test set: \textbf{Tuned Ridge} won validation selection ($\text{Test MAE} = 1.1137$, $\text{RMSE} = 1.4216$, $R^2 = 0.7887$) while \textbf{Tuned LightGBM} achieved the lowest test error ($\text{MAE} = \mathbf{1.0998}$, $\text{RMSE} = \mathbf{1.4174}$, $R^2 = \mathbf{0.7899}$), cutting metadata-only RMSE by \textbf{37.4\%}.
+
+\section*{2. Problem Statement}
+Given a mixed wine record $x = (x_{\text{meta}}, x_{\text{text}})$ comprising log-price, missing-price flag, categorical origin/winery/critic metadata, and a free-text tasting note, we learn a regressor $f(x) \in \mathbb{R}$ predicting critic points $y \in [80, 100]$. Success is evaluated once on the held-out test set via \textbf{MAE}, \textbf{RMSE}, and \textbf{$R^2$}, alongside residual diagnostics and per-band MAE across $[80\text{--}84, 85\text{--}89, 90\text{--}94, 95\text{--}100]$.
+
+\section*{3. Dataset Used}
+We use the \textit{Wine Reviews (WineEnthusiast)} dataset from Kaggle (\texttt{zynicide/wine-reviews}, file \texttt{winemag-data-130k-v2.csv}; CC BY-NC-SA 4.0 licence) [1]. Dropping row counter \texttt{Unnamed:\ 0} revealed \textbf{9,983 exact duplicate rows} (7.68\%), which were removed \textit{before} splitting to prevent train--test leakage, leaving \textbf{119,988 unique reviews} across 13 columns (\texttt{points}, \texttt{price}, \texttt{description}, \texttt{country}, \texttt{province}, \texttt{region\_1}, \texttt{variety}, \texttt{winery}, \texttt{taster\_name}, etc.).
+
+\section*{4. Dataset Statistics}
+Table 1 and Figure 1 summarise the cleaned corpus. Critic \texttt{points} span 80--100 symmetrically ($88.442 \pm 3.093$, skew $0.044$). Raw \texttt{price} (\$4--\$3,300; 7.00\% missing) is severely right-skewed ($\text{skew} = 17.96$, $r = +0.4165$ with points), whereas $\ln(\text{price})$ restores symmetry and lifts correlation to \textbf{$r = +0.6177$}. Tasting-note length ($40.4 \pm 11.2$ words) also correlates strongly with points (\textbf{$r = +0.5218$}).
+
+\begin{table}[h!]
+\centering
+\caption{Dataset statistics (Cleaned WineEnthusiast, $n = 119{,}988$).}
+\scriptsize
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Raw $\rightarrow$ De-duplicated & $129{,}971 \rightarrow \mathbf{119{,}988}$ ($9{,}983$ exact dupes removed) \\
+Features by modality & 422 metadata (price + 6 OHE) + 20,002 text = 20,424 \\
+Target \texttt{points} & $80\text{--}100$, mean $88.442 \pm 3.093$, median 88 \\
+\texttt{price} \& $\ln(\text{price})$ & \$4--\$3,300 (7.00\% miss); $r$: raw $+0.417 \rightarrow \ln +0.618$ \\
+Text length \& vocab & $40.4 \pm 11.2$ words ($r = +0.522$); 28,663 train words \\
+Post-dedup 80/10/10 & 95,990 train / 11,999 val / 11,999 test (\texttt{SEED = 42}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../figures/B2_eda_overview.png}
+\caption{(a) Points distribution, (b) symmetric $\ln(\text{price})$, (c) points vs.\ $\ln(\text{price})$, (d--e) top-10 countries \& varieties, and (f) note length vs.\ points.}
+\end{figure}
+
+\section*{5. Methodology}
+\subsection*{5.1 Learning Setting \& Feature Pipeline}
+Inside \texttt{ColumnTransformer} fitted strictly on \texttt{X\_train}, metadata combines median-imputed \texttt{StandardScaler} $\ln(\text{price})$, binary \texttt{miss\_price}, and top-$N$ \texttt{OneHotEncoder(handle\_unknown='infrequent\_if\_exist')} over \texttt{country} (30), \texttt{province} (60), \texttt{region\_1} (80), \texttt{variety} (80), \texttt{winery} (150), and \texttt{taster\_name} (25) = 422 columns; text combines standardised length counts with 20,000 sublinear 1--2 gram \texttt{TfidfVectorizer} features. We compare a \textbf{Mean Baseline}, \textbf{Ridge}, primal \textbf{LinearSVR} (74$\times$ faster and 0.95 RMSE better than \texttt{SGDRegressor}), and \textbf{LightGBM}.
+
+\subsection*{5.2 Split, Leakage Control \& Validation Tuning}
+After de-duplication, an 80/10/10 split (\texttt{SEED = 42}) yields 95,990 train, 11,999 val, and 11,999 test reviews (0 overlap). Table 2 reports validation tuning.
+
+\begin{table}[h!]
+\centering
+\caption{Validation hyperparameter tuning ($n_{\text{val}} = 11{,}999$; RMSE in points).}
+\scriptsize
+\begin{tabular}{llcc}
+\toprule
+\textbf{Model} & \textbf{Grid \& Selected} & \textbf{Untuned} & \textbf{Tuned} \\
+\midrule
+Mean Baseline & $\hat{y} = \bar{y}_{\text{train}} = 88.435$ & 3.0766 & 3.0766 \\
+\textbf{Ridge (Tuned)} & $\alpha\in\{0.5..8\}\rightarrow \mathbf{\alpha=3.0}$ & 1.4465 & \textbf{1.4336} \\
+LinearSVR (Tuned) & $C\in\{.05..1\}\rightarrow C=0.3$, L2-$\epsilon$ & 1.4654 & 1.4355 \\
+LightGBM (Tuned) & $280\text{t}, 63\text{L}, \text{lr}=0.09$ & 1.5113 & 1.4379 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{6. Results and Analysis}
+\subsection*{6.1 Test Comparison, 3-Way Ablation \& Band MAE}
+Table 3 presents single-pass test metrics ($n = 11{,}999$) across all models and the 3-way modality ablation; Figures 2--3 show residuals, band MAE, and word weights.
+
+\begin{table}[h!]
+\centering
+\caption{Test-set models (top) \& 3-way Ridge ablation (bottom; $n = 11{,}999$).}
+\scriptsize
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model / Ablation} & \textbf{Val RMSE} & \textbf{Test MAE} & \textbf{Test RMSE} & \textbf{Test $R^2$} \\
+\midrule
+Mean Baseline & 3.0766 & 2.5290 & 3.0923 & 0.0000 \\
+LinearSVR ($C=0.3$) & 1.4355 & 1.1158 & 1.4229 & 0.7883 \\
+\textbf{Ridge ($\alpha=3.0$, Val #1)} & \textbf{1.4336} & 1.1137 & 1.4216 & 0.7887 \\
+\textbf{LightGBM (280t, Test #1)} & 1.4379 & \textbf{1.0998} & \textbf{1.4174} & \textbf{0.7899} \\
+\midrule
+\textit{Abl:} Metadata Only (422) & --- & 1.7934 & 2.2720 & 0.4602 \\
+\textit{Abl:} Text Only (20,002) & --- & 1.2796 & 1.6205 & 0.7254 \\
+\textbf{\textit{Abl:} Combined (20,424)} & \textbf{1.4336} & \textbf{1.1137} & \textbf{1.4216} & \textbf{0.7887} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../figures/B2_residuals_and_bands.png}
+\caption{(a) Test residual plot and (b) MAE across points bands: 80--84 (1.465), 85--89 (0.979), 90--94 (1.170), and 95--100 (1.862).}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../figures/B2_ablation_and_words.png}
+\caption{(a) 3-way modality ablation and (b) top positive/negative Ridge words.}
+\end{figure}
+
+\subsection*{6.2 Answering the Four Analysis Questions}
+\textbf{1. Value of tasting notes:} Metadata alone (price, origin, variety, winery, critic) explains $R^2 = 0.4602$ ($\text{RMSE} = 2.2720$). Adding the tasting note cuts RMSE by \textbf{37.4\%} ($2.2720 \rightarrow 1.4216$) and raises $R^2$ by \textbf{+0.3285} to 0.7887, capturing inside-the-bottle quality invisible to price/origin.
+
+\textbf{2. Ridge word weights:} Positive terms praise structure and cellar longevity (\texttt{`gorgeous'} $+6.08$, \texttt{`beautiful'} $+5.75$, \texttt{`superb'} $+5.31$, \texttt{`complex'} $+5.28$, \texttt{`years'} $+4.41$, \texttt{`barrel sample'} $+4.16$); negative terms flag wine faults (\texttt{`lacks'} $-5.77$, \texttt{`sour'} $-4.95$, \texttt{`vegetal'} $-4.66$, \texttt{`thin'} $-4.40$, \texttt{`oxidized'} $-3.80$).
+
+\textbf{3. Extremes \& regression to the mean:} Mid-range 85--89 wines (52.1\% of data) achieve $\text{MAE} = \mathbf{0.9787}$, whereas rare 80--82 ($n=302$, $\text{MAE}=1.7758$, over-predicted by $+1.59$ pts) and 95--100 wines ($n=236$, $\text{MAE}=\mathbf{1.8624}$, under-predicted by $-1.54$ pts) fare worst. Under L2-regularised squared loss, pulling uncertain tail predictions toward the 88.44 prior mean minimises expected error (\textbf{regression to the mean}).
+
+\textbf{4. Effect without de-duplication:} Splitting the raw 129,971 rows leaked \textbf{1,576 exact twin reviews (12.12\% of test)} into \texttt{X\_train}, yielding artificially low $\text{RMSE} = \mathbf{1.2356}$ on leaked twins vs.\ $1.4451$ on unseen wines because 20k-feature models memorise repeated reviews.
+
+\section*{7. Conclusion}
+Combining $\ln(\text{price})$ and provenance metadata with 20k tasting-note n-grams predicted critic scores within $1.10$ MAE ($R^2 = 0.790$). Removing 9,983 duplicates prevented 12.1\% test twin leakage; future work will apply pretrained transformer embeddings and tail-weighted loss to reduce extreme-band shrinkage.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity assistant) for \texttt{ColumnTransformer} boilerplate, 6-panel plotting layout, and polishing report conciseness. Assisted code and text were verified by running \texttt{B2\_notebook.ipynb} top-to-bottom (\texttt{SEED = 42}) and checking every table and band metric against saved outputs. I take full responsibility for this work.
+
+\section*{References}
+{\scriptsize
+[1] Zackthoutt (\texttt{zynicide}), ``Wine Reviews (WineEnthusiast 130k v2),'' Kaggle, 2017. \url{https://www.kaggle.com/datasets/zynicide/wine-reviews}\\
+[2] F.\ Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, vol.\ 12, pp.\ 2825--2830, 2011.\\
+[3] G.\ Ke et al., ``LightGBM: A highly efficient gradient boosting decision tree,'' \textit{NeurIPS}, vol.\ 30, 2017.
+}
+
+\end{document}

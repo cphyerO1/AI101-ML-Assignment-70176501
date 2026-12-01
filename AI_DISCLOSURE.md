@@ -41,3 +41,13 @@ I used **Google Gemini (Antigravity IDE Assistant)** for structuring `ColumnTran
 - Leakage-free `ColumnTransformer` combining structured missingness/categorical features with 20k uni-/bi-gram `TfidfVectorizer`, validation threshold optimisation, and 3-way modality ablation in `B1_notebook.ipynb`, plus two-column LaTeX/PDF formatting in `B1_Fake_Job_Postings/report/`.
 
 I verified this content by executing `B1_notebook.ipynb` end-to-end (`SEED = 42`), confirming train-only fitting of all imputers, scalers, encoders, and TF-IDF vocabularies, and cross-checking every reported metric (`Precision`, `Recall`, `Fraud F1`, `PR-AUC`, `ROC-AUC`, and false positives) against saved notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+
+---
+
+## Task B2 — Predicting Wine Critic Scores from Tasting Notes and Metadata
+
+I used **Google Gemini (Antigravity IDE Assistant)** for structuring `ColumnTransformer` + `TfidfVectorizer` multi-modal regression pipelines, 6-panel Matplotlib/Seaborn subplots, and formatting the two-column IEEE report layout. The following parts were generated or substantially assisted by AI:
+- Pre-split exact de-duplication, `ColumnTransformer` fusing `log(price)`, missing-price flags, and top-$N$ `OneHotEncoder` metadata with 20k uni-/bi-gram `TfidfVectorizer` features, per-band MAE analysis, and leakage experiment cells in `B2_notebook.ipynb`, plus two-column LaTeX/PDF formatting in `B2_Wine_Review_Scores/report/`.
+
+I verified this content by executing `B2_notebook.ipynb` end-to-end (`SEED = 42`), confirming train-only fitting of all imputers, scalers, encoders, and TF-IDF vocabularies, and cross-checking every reported metric (`MAE`, `RMSE`, `R2`, band errors, and Ridge word weights) against saved notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
