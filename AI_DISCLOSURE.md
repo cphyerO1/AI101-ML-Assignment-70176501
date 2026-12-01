@@ -31,3 +31,13 @@ I used **Google Gemini (Antigravity IDE Assistant)** for structuring `scikit-lea
 - Validation-set hyperparameter search loops, `PCA` dimensionality evaluation, and Matplotlib/Seaborn plotting cells in `A3_notebook.ipynb`, plus two-column LaTeX/PDF formatting in `A3_Dry_Bean_Varieties/report/`.
 
 I verified this content by executing `A3_notebook.ipynb` end-to-end, confirming train-only fitting of `StandardScaler` and `PCA` against `scikit-learn` documentation, and cross-checking every reported multi-class metric and confusion count. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+
+---
+
+## Task B1 — Detecting Fraudulent Job Postings
+
+I used **Google Gemini (Antigravity IDE Assistant)** for structuring `ColumnTransformer` + `TfidfVectorizer` multi-modal pipelines, Matplotlib/Seaborn subplots, and formatting the two-column IEEE report layout. The following parts were generated or substantially assisted by AI:
+- Leakage-free `ColumnTransformer` combining structured missingness/categorical features with 20k uni-/bi-gram `TfidfVectorizer`, validation threshold optimisation, and 3-way modality ablation in `B1_notebook.ipynb`, plus two-column LaTeX/PDF formatting in `B1_Fake_Job_Postings/report/`.
+
+I verified this content by executing `B1_notebook.ipynb` end-to-end (`SEED = 42`), confirming train-only fitting of all imputers, scalers, encoders, and TF-IDF vocabularies, and cross-checking every reported metric (`Precision`, `Recall`, `Fraud F1`, `PR-AUC`, `ROC-AUC`, and false positives) against saved notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.

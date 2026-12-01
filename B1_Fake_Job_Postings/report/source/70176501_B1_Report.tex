@@ -1,0 +1,146 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+\usepackage[margin=12.5mm,top=12mm,bottom=12.5mm,columnsep=5.5mm]{geometry}
+\usepackage{mathptmx}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{caption}
+
+\captionsetup{font=footnotesize,labelfont=bf}
+\titlespacing*{\section}{0pt}{5pt}{2pt}
+\titlespacing*{\subsection}{0pt}{3.5pt}{1.5pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2.8pt}
+
+\begin{document}
+
+\twocolumn[{%
+\begin{center}
+{\scriptsize THE UNIVERSITY OF LAHORE \enspace\textbullet\enspace DEPARTMENT OF INTELLIGENT SYSTEMS \enspace\textbullet\enspace AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\\[3pt]
+{\Large\bfseries Task B1: Detecting Fraudulent Job Postings}\\[3pt]
+{\small Muhammad Qasim \enspace|\enspace Roll No.\ 70176501 \enspace|\enspace Section C}\\[2pt]
+{\scriptsize Repository: \url{https://github.com/cphyerO1/AI101-ML-Assignment-70176501} \enspace|\enspace Instructor: Dr.\ Muhammad Awais, AI Architect}\\[4pt]
+\rule{\textwidth}{0.8pt}\vspace{4pt}
+\end{center}
+}]
+
+\section*{1. Introduction}
+Online recruitment fraud exposes job seekers to identity theft and advance-fee scams while eroding platform trust. We construct a leakage-free multi-modal machine-learning pipeline on the Employment Scam Aegean Dataset (EMSCAD, $n = 17{,}880$) fusing structured metadata, missingness indicators, and 20,000 word uni-/bi-gram TF-IDF features across Logistic Regression, Linear SVM, and LightGBM. Tuned LightGBM at validation-selected threshold $\tau^* = 0.290$ achieved a test \textbf{Fraud F1 of 0.8870}, \textbf{PR-AUC of 0.9529}, Precision of \textbf{0.9725} (only 3 false positives across 2,552 real postings), and ROC-AUC of \textbf{0.9958}, outperforming both structured-only (0.7913 F1) and text-only (0.8512 F1) ablations.
+
+\section*{2. Problem Statement}
+Given a mixed job advertisement $x = (x_{\text{struct}}, x_{\text{text}})$ comprising free-text narratives, categorical attributes, and binary indicators, we learn a binary classifier $f(x) \in \{0, 1\}$ predicting fraudulent ($y = 1$) vs.\ legitimate ($y = 0$) postings. Under severe $19.65 : 1$ class imbalance ($4.84\%$ fraud), our primary metrics are \textbf{Fraud F1} and \textbf{Precision--Recall AUC (PR-AUC)}, supported by Fraud Precision, Recall, and ROC-AUC.
+
+\section*{3. Dataset Used}
+We use Vidros et al.'s \textit{Employment Scam Aegean Dataset (EMSCAD)} from Kaggle (\texttt{shivamb/real-or-fake-fake-jobposting-prediction}; CC0 Public Domain licence) [1, 2], containing 17,880 real-world job postings with 18 columns. Dropping identifier \texttt{job\_id} leaves five free-text columns (\texttt{title}, \texttt{company\_profile}, \texttt{description}, \texttt{requirements}, \texttt{benefits}), six categorical columns (\texttt{employment\_type}, \texttt{required\_experience}, \texttt{required\_education}, \texttt{industry}, \texttt{function}, \texttt{location}), three binary flags (\texttt{telecommuting}, \texttt{has\_company\_logo}, \texttt{has\_questions}), plus \texttt{department} and \texttt{salary\_range}. Text fields were lowercased, stripped of HTML/URLs, and concatenated; missingness was explicitly preserved as binary indicator features prior to imputation.
+
+\section*{4. Dataset Statistics}
+Table 1 summarises EMSCAD statistics. Missingness is highly informative: \texttt{salary\_range} (83.96\%) and \texttt{department} (64.58\%) are frequently omitted, while postings missing \texttt{company\_profile} (18.50\%) suffer a \textbf{17.74\%} fraud rate versus \textbf{1.91\%} when present ($9.3\times$ risk). Postings without a company logo exhibit \textbf{15.93\%} fraud versus \textbf{1.99\%} with a logo, and \texttt{Part-time} listings show the highest employment-type fraud rate (\textbf{9.28\%}, Figure 1). Fraudulent ads are also shorter (median 224.5 vs.\ 355.0 words).
+
+\begin{table}[h!]
+\centering
+\caption{Dataset statistics (EMSCAD, $n = 17{,}880$).}
+\scriptsize
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples / raw inputs & 17,880 postings / 16 inputs (\texttt{job\_id} dropped) \\
+Features by type & 5 text, 8 cat./meta, 3 binary $\rightarrow$ 121 struct + 20k TF-IDF \\
+Class distribution & Legitimate: 17,014 (95.16\%) $|$ Fraud: 866 (4.84\%, 19.65:1) \\
+Top missingness & \texttt{salary\_range} 83.96\%, \texttt{dept} 64.58\%, \texttt{edu} 45.33\% \\
+Text length \& vocab & Real med 355w, Fraud med 224.5w; 80,479 train unigrams \\
+Stratified 70/15/15 & 12,516 train (606F) / 2,682 val (130F) / 2,682 test (130F) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../figures/B1_eda_overview.png}
+\caption{(a) Missingness rates, (b) 19.65:1 class imbalance, (c) word-count distributions, and (d) fraud rates by logo, missing profile, and employment type.}
+\end{figure}
+
+\section*{5. Methodology}
+\subsection*{5.1 Learning Setting \& Feature Pipeline}
+Inside \texttt{ColumnTransformer} + \texttt{Pipeline}, we fuse 121 structured features (3 binary flags, 10 missingness indicators, 5 median-imputed \texttt{StandardScaler} length counts, and 6 \texttt{OneHotEncoder(max\_categories=25)} categorical columns) with 20,000 sublinear word uni-/bi-gram \texttt{TfidfVectorizer} features. We compare: (1) \textbf{Logistic Regression}, (2) \textbf{Linear SVM} (\texttt{LinearSVC} with 3-fold Platt scaling), and (3) \textbf{LightGBM} gradient boosted trees.
+
+\subsection*{5.2 Data Split \& Leakage Prevention}
+A stratified 70/15/15 split (\texttt{SEED = 42}) yields 12,516 training, 2,682 validation, and 2,682 test postings (0 shared rows). Every imputer, scaler, one-hot vocabulary, TF-IDF vocabulary, and class weight is fitted strictly on \texttt{X\_train}; hyperparameters and decision threshold $\tau^*$ are chosen solely on \texttt{X\_val}; \texttt{X\_test} is evaluated once.
+
+\subsection*{5.3 Imbalance Handling, Tuning \& Threshold Selection}
+Applying \texttt{class\_weight='balanced'} lifted Logistic Regression validation recall from 0.6077 to 0.9308 (Val PR-AUC $0.8795 \rightarrow 0.9168$). Table 2 details validation tuning and $\tau^*$ selection.
+
+\begin{table}[h!]
+\centering
+\caption{Validation tuning \& threshold $\tau^*$ selection ($n_{\text{val}} = 2{,}682$).}
+\scriptsize
+\begin{tabular}{llccc}
+\toprule
+\textbf{Model} & \textbf{Search \& Selected} & \textbf{Val PR} & \textbf{$\tau^*$} & \textbf{Val F1} \\
+\midrule
+LogReg & $C\in\{.5..10\}\rightarrow 10$, bal. & 0.9560 & 0.645 & 0.8889 \\
+Linear SVM & $C\in\{.25..2\}\rightarrow 2$, Platt & 0.9595 & 0.320 & 0.9105 \\
+\textbf{LightGBM} & \textbf{300t, 63L, lr=.06, bal.} & \textbf{0.9612} & \textbf{0.290} & \textbf{0.9091} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{6. Results and Analysis}
+\subsection*{6.1 Test-Set Comparison \& Modality Ablation}
+Table 3 reports single-pass test performance ($n = 2{,}682$; 130 frauds) across models and the mandatory 3-way LightGBM modality ablation (Figures 2--3).
+
+\begin{table}[h!]
+\centering
+\caption{Test-set results \& 3-way modality ablation ($n = 2{,}682$).}
+\scriptsize
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model / Ablation} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{PR-AUC} & \textbf{ROC} \\
+\midrule
+Always-Real Base & 0.0000 & 0.0000 & 0.0000 & 0.0485 & 0.5000 \\
+LogReg ($\tau^*=.645$) & 0.8692 & \textbf{0.8692} & 0.8692 & 0.9473 & 0.9931 \\
+Linear SVM ($\tau^*=.320$) & 0.8550 & 0.8615 & 0.8582 & 0.9453 & 0.9929 \\
+\textbf{LightGBM ($\tau^*=.290$)} & \textbf{0.9725} & 0.8154 & \textbf{0.8870} & \textbf{0.9529} & \textbf{0.9958} \\
+\midrule
+\textit{Abl:} Structured (121) & 0.9100 & 0.7000 & 0.7913 & 0.8800 & 0.9837 \\
+\textit{Abl:} Text Only (20k) & 0.9196 & 0.7923 & 0.8512 & 0.9224 & 0.9892 \\
+\textbf{\textit{Abl:} Combined (20,121)} & \textbf{0.9725} & \textbf{0.8154} & \textbf{0.8870} & \textbf{0.9529} & \textbf{0.9958} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../figures/B1_pr_and_cm.png}
+\caption{(a) Test Precision--Recall curves and (b) LightGBM confusion matrix ($\tau^* = 0.290$: TP=106, FP=3, FN=24, TN=2,549).}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../figures/B1_ablation_and_signals.png}
+\caption{(a) 3-way modality ablation and (b) top fraud n-grams \& metadata weights.}
+\end{figure}
+
+\subsection*{6.2 Analysis: Imbalance, Fusion, Fraud Signals \& False Positives}
+\textbf{Why accuracy fails:} Because 95.16\% of EMSCAD postings are legitimate (95.15\% on test), an ``always-real'' classifier achieves \textbf{95.15\% test accuracy} while missing 100\% of scams ($\text{F1} = 0$, $\text{PR-AUC} = 0.0485$). PR-AUC evaluates fraud precision across recall levels without credit for easy true negatives.
+
+\textbf{Value of multi-modal fusion:} Combining structured metadata and text improved LightGBM Fraud F1 by \textbf{+0.0957} over structured-only ($0.7913 \rightarrow 0.8870$, $+0.0728$ PR-AUC) and by \textbf{+0.0358} over text-only ($0.8512 \rightarrow 0.8870$, $+0.0304$ PR-AUC), boosting precision from 91.96\% to \textbf{97.25\%}.
+
+\textbf{Top fraud indicators \& false positives:} Top fraud n-grams include off-platform lures (\texttt{`link'} $+5.74$, \texttt{`money'} $+5.16$, \texttt{`earn'} $+4.36$, \texttt{`high school'} $+4.26$) and recurring scam-agency templates (\texttt{`accion'}, \texttt{`aptitude staffing'}, \texttt{`leveraging career'}), paired with \texttt{industry\_Oil \& Energy} ($+2.32$), \texttt{industry\_Accounting} ($+2.11$), \texttt{miss\_company\_profile} ($+1.59$), and \texttt{has\_company\_logo=0}. All \textbf{3 test false positives} shared \texttt{logo=0} and \texttt{miss\_company\_profile=True}: \texttt{job\_id=6785} (\textit{Receptionist}, $P=0.872$, generic clerical pitch), \texttt{job\_id=8194} (\textit{Accounting Clerk \$15/hr}, $P=0.599$, accounting + hourly title wage), and \texttt{job\_id=7238} (\textit{Sales Consultant}, $P=0.353$, informal part-time direct-sales pitch).
+
+\section*{7. Conclusion}
+Multi-modal fusion of missingness-aware structured features with 20k uni-/bi-gram TF-IDF enabled tuned LightGBM to reach 0.9529 PR-AUC and 0.8870 Fraud F1 with 97.25\% precision. Pure structured models missed copy-paste scam prose, while pure text missed anonymous-company red flags. Future work would fine-tune DeBERTa embeddings to catch paraphrased scams (24 false negatives).
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity agentic assistant) for boilerplate \texttt{ColumnTransformer}/\texttt{Pipeline} scaffolding, plotting layout, and polishing report conciseness. Notebook cells and report drafts were assisted by AI and verified by me by executing every cell top-to-bottom (\texttt{SEED = 42}) and cross-checking all tables against \texttt{scikit-learn}/\texttt{LightGBM} outputs. All experiments, results, and analysis were checked by me, and I take full responsibility for this work.
+
+\section*{References}
+{\scriptsize
+[1] S.\ Vidros, C.\ Kolias, G.\ Kambourakis, and L.\ Akoglu, ``Automatic detection of online recruitment frauds: Characteristics, methods, and a public dataset,'' \textit{Future Internet}, vol.\ 9, no.\ 1, p.\ 6, 2017.\\
+[2] Shivam Bansal, ``Real or Fake: Fake JobPosting Prediction,'' Kaggle, 2020. \url{https://www.kaggle.com/datasets/shivamb/real-or-fake-fake-jobposting-prediction}\\
+[3] G.\ Ke et al., ``LightGBM: A highly efficient gradient boosting decision tree,'' \textit{NeurIPS}, vol.\ 30, 2017.
+}
+
+\end{document}
