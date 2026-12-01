@@ -1,0 +1,132 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+\usepackage[margin=1.3cm,top=1.2cm,bottom=1.3cm]{geometry}
+\usepackage{times}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{hyperref}
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  \usepackage{polyglossia}
+  \setdefaultlanguage{english}
+  \setotherlanguage{urdu}
+  \newfontfamily\urdufont[Script=Arabic]{Noto Nastaliq Urdu}
+\fi
+
+\setlength{\columnsep}{0.55cm}
+\captionsetup{font=footnotesize,labelfont=bf,skip=2pt}
+\hypersetup{colorlinks=true,urlcolor=blue,citecolor=black,linkcolor=black}
+
+\title{\vspace{-0.8cm}\large\textbf{Task C1: English-to-Urdu Neural Machine Translation with Bahdanau Attention vs.\ Pretrained MarianMT}\vspace{-0.2cm}}
+\author{\small Muhammad Qasim \quad|\quad Roll No.\ 70176501 \quad|\quad Section C \\
+\footnotesize Department of Intelligent Systems, The University of Lahore \quad|\quad Instructor: Dr.\ Muhammad Awais \\
+\footnotesize Repository: \url{https://github.com/cphyerO1/AI101-ML-Assignment-70176501}\vspace{-0.4cm}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section*{1. Introduction}
+Neural Machine Translation (NMT) from English (left-to-right Latin script, Subject--Verb--Object order) to Urdu (right-to-left Perso-Arabic script, Subject--Object--Verb order, rich inflectional morphology) requires global contextual alignment rather than word-by-word lookup. Cleaning the noisy web-scraped \texttt{OPUS-100} (\texttt{en-ur}) corpus ($753{,}913 \rightarrow 431{,}215$ valid pairs; $80{,}000$ sampled with \texttt{SEED=42}) and training $8{,}000$-subword \texttt{SentencePiece} BPE models (slashing English/Urdu test OOV from $11.93\%/7.19\%$ to $0.000\%/1.294\%$), we train a $22.61\text{M}$-parameter 2-layer Bidirectional GRU Encoder--Decoder with Additive Bahdanau Attention on a Google Colab Tesla T4 GPU ($6.30$ min). On all $2{,}000$ official test pairs, Beam Search ($k=4$) lifts Model~1 \textbf{sacreBLEU from 3.51 to 3.65} ($\text{chrF}=16.86$) while cutting bigram repetition loops by $17.7\%$, whereas pretrained \texttt{Helsinki-NLP/opus-mt-en-ur} (\texttt{MarianMT}) achieves \textbf{25.60 sacreBLEU} and \textbf{45.64 chrF}.
+
+\section*{2. Problem Statement}
+Given a tokenised English sequence $\mathbf{x}=(x_1,\dots,x_T)$, supervised sequence-to-sequence learning estimates $P(\mathbf{y}\mid\mathbf{x})=\prod_{t=1}^{T'} P(y_t\mid y_{<t},\mathbf{x})$ over Urdu subwords $\mathbf{y}=(y_1,\dots,y_{T'})$. Systems are evaluated on all $2{,}000$ held-out test pairs using corpus \textbf{sacreBLEU} (word $n$-gram precision with brevity penalty) and \textbf{chrF} (character 6-gram F-score capturing Urdu morphological stems/suffixes).
+
+\section*{3. Dataset Used}
+We use Hugging Face's \texttt{Helsinki-NLP/opus-100} (\texttt{en-ur}) benchmark [1], compiled from movie subtitles (\texttt{OpenSubtitles}), software localisation (\texttt{GNOME/Ubuntu}), and Quranic/news text (\texttt{Tanzil/GlobalVoices}), containing $753{,}913$ raw training, $2{,}000$ validation, and $2{,}000$ official test pairs.
+
+\section*{4. Dataset Cleaning \& Statistics}
+Table~1 and Figure~1 summarise our 5-stage cleaning cascade on the training split: (1) empty check removed $0$; (2) exact deduplication removed $29{,}505$; (3) requiring Urdu Unicode \texttt{[U+0600--U+06FF]} removed $1{,}510$ corrupted targets (e.g.\ Spanish \textit{``- Diablos.''} and C-format \textit{``Public files of \%s\%.0s''}); (4) length ratio $>3.0$ removed $4{,}559$; and (5) $>30$ whitespace tokens removed $287{,}124$, leaving $431{,}215$ clean pairs from which $80{,}000$ were sampled (\texttt{SEED=42}). Cleaned training pairs average $13.88$ EN / $16.04$ UR words (medians $13.0/15.0$), whereas unfiltered official test pairs average $17.95$ EN / $21.61$ UR words (95th percentile $51/65$; max $291/301$). Raw train word vocabularies are $38{,}030$ (EN) and $22{,}649$ (UR).
+
+\begin{table}[h!]
+\centering
+\caption{5-stage OPUS-100 cleaning cascade \& BPE OOV rates.}
+\scriptsize
+\begin{tabular}{lrr}
+\toprule
+\textbf{Pipeline Stage / Tokeniser} & \textbf{Remaining} & \textbf{Removed / OOV} \\
+\midrule
+0--1. Raw \& non-empty train pairs & 753,913 & 0 removed \\
+2. Deduplicated \texttt{(en, ur)} pairs & 724,408 & 29,505 removed \\
+3. Contains Urdu script \texttt{[0600-06FF]} & 722,898 & 1,510 removed \\
+4--5. Ratio $\le 3.0$ \& length $\le 30$w & 431,215 & 291,683 removed \\
+6. Sampled train / val / test (\texttt{SEED=42}) & \textbf{80,000} & 2,000 / 2,000 \\
+\midrule
+Capped 8k Word-Level Test OOV & 8,000 vocab & 11.93\% EN / 7.19\% UR \\
+\textbf{8k SentencePiece BPE Test OOV} & \textbf{8,000 vocab} & \textbf{0.000\% EN / 1.294\% UR} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../../figures/C1_eda_and_oov.png}
+\caption{(a) Cleaned 80k length distribution; (b) test OOV rate comparison.}
+\end{figure}
+
+\section*{5. Methodology}
+\textbf{Tokenisation justification:} Capping word-level vocabularies at $8{,}000$ destroys $11.93\%$ of English and $7.19\%$ of Urdu test words as \texttt{<unk>}; training separate $8{,}000$-vocab \texttt{SentencePiece} BPE tokenisers strictly on \texttt{df\_train} decomposes rare inflections and proper nouns into subwords, cutting test OOV to $0.000\%$ (EN, coverage $1.0$) and $1.294\%$ (UR, coverage $0.9995$).
+\textbf{Model~1 (Trained from Scratch):} A 2-layer Bi-GRU encoder ($\text{embed}=256$, $\text{hidden}=384\times 2=768$, dropout $0.25$) feeds additive Bahdanau attention ($e_{t,i}=\mathbf{v}^\top\tanh(W_s\mathbf{s}_{t-1}+W_h\mathbf{h}_i)$, $\text{attn}=256$, \texttt{float32} pad-masking) and a 2-layer GRU decoder ($384$) with readout over $[\mathbf{s}_t;\mathbf{c}_t;\text{Emb}(y_{t-1})]$ ($22{,}607{,}808$ parameters). Trained in \texttt{FP16} with \texttt{AdamW} ($\text{lr}=1.5\times 10^{-3}$), grad-clip $1.0$, scheduled teacher forcing ($0.66\rightarrow 0.58$), and autoregressive validation ($\text{TF}=0.0$), early stopping ($\text{patience}=3$) restored Epoch~1 ($\text{Val Loss}=6.2886$; Train Loss $4.9158\rightarrow 3.0501$ over 4 epochs).
+\textbf{Decoding \& Model~2:} We compare batched Greedy ($k=1$) vs.\ length-normalised Beam Search ($k=4$, $\alpha=0.7$) for Model~1 against pretrained 6-layer Transformer \texttt{Helsinki-NLP/opus-mt-en-ur} [2] ($k=4$).
+
+\section*{6. Results and Analysis}
+Table~2 and Figures~2--4 report test performance across all $2{,}000$ pairs and length buckets.
+
+\begin{table}[h!]
+\centering
+\caption{Test results on 2,000 pairs \& BLEU by source length.}
+\scriptsize
+\begin{tabular}{lrrr}
+\toprule
+\textbf{System / Source Bucket} & \textbf{sacreBLEU} & \textbf{chrF} & \textbf{Time / Info} \\
+\midrule
+Model 1: Bi-GRU+Attn (Greedy $k=1$) & 3.51 & \textbf{16.90} & 4.2 s (592 rep.) \\
+\textbf{Model 1: Bi-GRU+Attn (Beam $k=4$)} & \textbf{3.65} & 16.86 & 200.4 s (487 rep.) \\
+\textbf{Model 2: MarianMT (\texttt{opus-mt}, $k=4$)} & \textbf{25.60} & \textbf{45.64} & 83.6 s (+21.95 BLEU) \\
+\midrule
+Bucket: Short (1--7w, $n=641$) & 2.37 / \textbf{3.43} & --- & M2: \textbf{28.69} \\
+Bucket: Medium (8--15w, $n=525$) & 4.25 / \textbf{4.38} & --- & M2: \textbf{24.56} \\
+Bucket: Long (16--25w, $n=367$) & 5.10 / \textbf{5.24} & --- & M2: \textbf{22.78} \\
+Bucket: Very Long (26+w, $n=467$) & 2.03 / \textbf{2.19} & --- & M2: \textbf{26.62} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../../figures/C1_loss_and_length_bleu.png}
+\caption{(a) Train vs.\ autoregressive val loss; (b) BLEU by source length.}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../../figures/C1_attention_heatmaps.png}
+\caption{Bahdanau attention heatmaps showing SVO$\rightarrow$SOV alignment.}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../../figures/C1_translation_examples.png}
+\caption{Ten held-out test translations (Source, Reference, Model 1, Model 2).}
+\end{figure}
+
+\textbf{1. Model gap ($+21.95$ BLEU) \& OPUS contamination:} MarianMT outperforms our 80k Bi-GRU by $+21.95$ BLEU ($+28.78$ chrF) due to (i) 6-layer multi-head self-attention vs.\ sequential RNN recurrence, (ii) pretraining on millions of parallel sentences vs.\ $80\text{k}$ noisy pairs from scratch, and (iii) \textbf{direct corpus/domain overlap (contamination)}: \texttt{opus-mt-en-ur} was trained on the entire OPUS parallel repository from which \texttt{OPUS-100} was sampled.
+\textbf{2. Dominant errors:} On $2{,}000$ test outputs, \textbf{repetition loops and rare-character \texttt{<unk>} cascades} dominate ($487/2{,}000=24.35\%$ in Beam vs.\ $29.60\%$ in Greedy), alongside \textbf{under-length truncation} ($402/2{,}000=20.10\%$) and domain hallucinations on movie slang/proper nouns (\textit{``Mehreen Kasana''}), whereas formal/Quranic clauses align cleanly (\textit{``WHEN THE SKY is split asunder''} matches MarianMT verbatim; Fig.~3b, Fig.~4 \#2) with $0\%$ Latin leakage.
+\textbf{3. Sentence length \& Beam Search:} Model~1 peaks on 16--25w sentences ($5.24$ BLEU) but collapses by $58\%$ on $26+\text{w}$ ($2.19$ BLEU) due to our $\le 30$-word training filter and RNN state bottleneck, whereas MarianMT sustains $26.62$ BLEU. Beam Search ($k=4$) improves every bucket, notably Short 1--7w ($+44.7\%$, $2.37\rightarrow 3.43$), while pruning $105$ degenerate repetition loops.
+
+\section*{7. Conclusion}
+Subword BPE and Bahdanau attention learn genuine English--Urdu SVO$\rightarrow$SOV reordering on clean in-domain clauses, while large-scale Transformer pretraining resolves noisy multi-domain drift and long-range dependencies.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity assistant) for PyTorch Bahdanau attention boilerplate, Colab checkpoint packaging, and report formatting. All experiments were executed by me on a Google Colab Tesla T4 GPU (\texttt{SEED=42}) and cross-checked against \texttt{C1\_notebook.ipynb}. I take full responsibility for this work.
+
+\begin{thebibliography}{9}
+\footnotesize
+\bibitem{zhang2020} B.\ Zhang et al., ``Improving Massively Multilingual Neural Machine Translation and Zero-Shot Translation (OPUS-100),'' \textit{ACL}, pp.\ 1628--1639, 2020.
+\bibitem{bahdanau2015} D.\ Bahdanau, K.\ Cho, and Y.\ Bengio, ``Neural Machine Translation by Jointly Learning to Align and Translate,'' \textit{ICLR}, 2015.
+\bibitem{tiedemann2020} J.\ Tiedemann and S.\ Thottingal, ``OPUS-MT --- Building open translation services for the World,'' \textit{EAMT}, 2020.
+\end{thebibliography}
+
+\end{document}

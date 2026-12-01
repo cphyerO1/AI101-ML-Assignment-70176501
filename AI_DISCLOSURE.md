@@ -61,3 +61,13 @@ I used **Google Gemini (Antigravity IDE Assistant)** for structuring `ColumnTran
 - Target-leakage verification (`Recommended IND` exclusion), 5-class class-weighting comparisons, 3-way modality ablation, and 3-class sentiment re-framing cells in `B3_notebook.ipynb`, plus two-column LaTeX/PDF formatting in `B3_Clothing_Review_Ratings/report/`.
 
 I verified this content by executing `B3_notebook.ipynb` end-to-end (`SEED = 42`), confirming train-only fitting of all imputers, scalers, encoders, and TF-IDF vocabularies, and cross-checking every reported metric (`Accuracy`, `Macro-F1`, `Weighted-F1`, per-class recall, `Ordinal MAE`, and confusion counts) against saved notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+
+---
+
+## Task C1 — Translating English Sentences into Urdu
+
+I used **Google Gemini (Antigravity IDE Assistant)** for structuring PyTorch sequence-to-sequence `BahdanauAttention` boilerplate, Google Colab checkpoint/result packaging, and formatting the two-column IEEE report layout. The following parts were generated or substantially assisted by AI:
+- Five-stage `OPUS-100` (`en-ur`) cleaning cascade, train-only `SentencePiece` BPE (`8,000` vocab) tokenisation, `2`-layer Bidirectional GRU + Additive Bahdanau Attention training loop (`FP16` mixed precision), Greedy ($k=1$) vs. Beam Search ($k=4$) decoding, and `Helsinki-NLP/opus-mt-en-ur` (`MarianMT`) evaluation cells in `C1_notebook.ipynb`, plus two-column LaTeX/PDF formatting in `C1_English_Urdu_Translation/report/`.
+
+I verified this content by executing `C1_notebook.ipynb` end-to-end on a **Google Colab Tesla T4 GPU** (`SEED = 42`), confirming zero validation/test vocabulary leakage, and cross-checking every reported metric (`sacreBLEU`, `chrF`, validation loss curves, length-bucket scores, attention heatmaps, and ten example translations) against saved notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
