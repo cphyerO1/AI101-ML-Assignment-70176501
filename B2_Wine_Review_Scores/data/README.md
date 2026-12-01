@@ -7,7 +7,9 @@
 - **Citation:** Zackthoutt (zynicide), "Wine Reviews," Kaggle, 2017. https://www.kaggle.com/datasets/zynicide/wine-reviews
 
 ## Local Files in `data/`
-- `winemag-data-130k-v2.csv` — Primary dataset file required by Task B2 (~130k reviews).
+- `winemag-data-130k-v2.csv` — Primary dataset file required by Task B2 (129,971 raw reviews; 119,988 unique reviews after removing 9,983 exact duplicate reviews prior to splitting).
+- `splits/train.csv` (`95,990` rows, 80%), `splits/val.csv` (`11,999` rows, 10%), & `splits/test.csv` (`11,999` rows, 10%) — Exact post-deduplication split files exported automatically by `B2_notebook.ipynb` (`SEED = 42`).
+- *(Google Colab Note: If `B2_notebook.ipynb` is opened directly on Google Colab where `data/` is empty, Cell 2 automatically downloads `winemag-data-130k-v2.csv`, removes exact duplicates first, and exports `data/splits/{train,val,test}.csv`.)*
 
 ## How to Download
 Option 1 — Kaggle CLI:
