@@ -51,3 +51,13 @@ I used **Google Gemini (Antigravity IDE Assistant)** for structuring `ColumnTran
 - Pre-split exact de-duplication, `ColumnTransformer` fusing `log(price)`, missing-price flags, and top-$N$ `OneHotEncoder` metadata with 20k uni-/bi-gram `TfidfVectorizer` features, per-band MAE analysis, and leakage experiment cells in `B2_notebook.ipynb`, plus two-column LaTeX/PDF formatting in `B2_Wine_Review_Scores/report/`.
 
 I verified this content by executing `B2_notebook.ipynb` end-to-end (`SEED = 42`), confirming train-only fitting of all imputers, scalers, encoders, and TF-IDF vocabularies, and cross-checking every reported metric (`MAE`, `RMSE`, `R2`, band errors, and Ridge word weights) against saved notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+
+---
+
+## Task B3 — Predicting Star Ratings of E-Commerce Clothing Reviews
+
+I used **Google Gemini (Antigravity IDE Assistant)** for structuring `ColumnTransformer` + `TfidfVectorizer` multi-class pipelines, Matplotlib/Seaborn confusion-matrix and ablation subplots, and formatting the two-column IEEE report layout. The following parts were generated or substantially assisted by AI:
+- Target-leakage verification (`Recommended IND` exclusion), 5-class class-weighting comparisons, 3-way modality ablation, and 3-class sentiment re-framing cells in `B3_notebook.ipynb`, plus two-column LaTeX/PDF formatting in `B3_Clothing_Review_Ratings/report/`.
+
+I verified this content by executing `B3_notebook.ipynb` end-to-end (`SEED = 42`), confirming train-only fitting of all imputers, scalers, encoders, and TF-IDF vocabularies, and cross-checking every reported metric (`Accuracy`, `Macro-F1`, `Weighted-F1`, per-class recall, `Ordinal MAE`, and confusion counts) against saved notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.

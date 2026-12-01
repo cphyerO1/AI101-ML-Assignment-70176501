@@ -1,0 +1,141 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+\usepackage[margin=12.5mm,top=12mm,bottom=12.5mm,columnsep=5.5mm]{geometry}
+\usepackage{mathptmx}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{caption}
+
+\captionsetup{font=footnotesize,labelfont=bf}
+\titlespacing*{\section}{0pt}{5pt}{2pt}
+\titlespacing*{\subsection}{0pt}{3.5pt}{1.5pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2.8pt}
+
+\begin{document}
+
+\twocolumn[{%
+\begin{center}
+{\scriptsize THE UNIVERSITY OF LAHORE \enspace\textbullet\enspace DEPARTMENT OF INTELLIGENT SYSTEMS \enspace\textbullet\enspace AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\\[3pt]
+{\Large\bfseries Task B3: Predicting Star Ratings of E-Commerce Clothing Reviews}\\[3pt]
+{\small Muhammad Qasim \enspace|\enspace Roll No.\ 70176501 \enspace|\enspace Section C}\\[2pt]
+{\scriptsize Repository: \url{https://github.com/cphyerO1/AI101-ML-Assignment-70176501} \enspace|\enspace Instructor: Dr.\ Muhammad Awais, AI Architect}\\[4pt]
+\rule{\textwidth}{0.8pt}\vspace{4pt}
+\end{center}
+}]
+
+\section*{1. Introduction}
+Automated star-rating prediction from e-commerce clothing reviews enables retailers to detect sizing defects, route dissatisfied shoppers, and monitor product quality at scale. After strictly excluding target-leaking \texttt{Recommended IND} and removing 845 empty-text rows ($23{,}486 \rightarrow 22{,}641$ reviews), we evaluate Multinomial Logistic Regression, Linear SVM, and LightGBM across 35 structured features and 25,000 word uni-/bi-gram TF-IDF features. Class-balanced Multinomial Logistic Regression achieved the highest 5-class test \textbf{Macro-F1 of 0.4879} (Weighted-F1 = 0.6442, Accuracy = 63.53\%, Ordinal MAE = \textbf{0.4466 stars} with 82.2\% of errors within $\pm 1$ star), while re-framing into 3 sentiment classes boosted \textbf{Accuracy to 82.07\%} and \textbf{Macro-F1 to 0.6572}.
+
+\section*{2. Problem Statement \& Leakage Rule}
+Given $x = (x_{\text{struct}}, x_{\text{text}})$ combining shopper age, $\ln(1 + \text{Positive Feedback})$, review length, product hierarchy, and merged title+review text, we learn $f(x) \in \{1, 2, 3, 4, 5\}$ under a $15.27 : 1$ skew toward $5\star$ (55.39\%). Primary metric is \textbf{Macro-F1}, supported by Accuracy, Weighted-F1, per-class Recall, and \textbf{Ordinal MAE} ($\frac{1}{n}\sum |\hat{y}_i - y_i|$). \textbf{Leakage rule:} \texttt{Recommended IND} is strictly excluded because customers submit it simultaneously with the star rating ($99.81\%$ of $5\star$ vs.\ $1.90\%$ of $1\star$ recommend), making it unavailable at real inference time.
+
+\section*{3. Dataset Used}
+We use Kaggle's \textit{Women's E-Commerce Clothing Reviews} (\texttt{nicapotato/womens-ecommerce-clothing-reviews}; CC0 Public Domain) [1]. Dropping \texttt{Unnamed:\ 0}, \texttt{Recommended IND}, and 845 empty \texttt{Review Text} rows yields \textbf{22,641 reviews}. Missing \texttt{Title} values (2,966) were replaced with empty strings and concatenated with \texttt{Review Text}.
+
+\section*{4. Dataset Statistics}
+Table 1 and Figure 1 summarise the cleaned dataset. Ratings skew strongly toward $5\star$ (12,540; 55.39\%) and $4\star$ (4,908; 21.68\%) vs.\ $1\star$ (821; 3.63\%). Lukewarm $3\star$--$4\star$ reviews are longest (median 67--68 words vs.\ 58 words for $5\star$). Reviewer age spans 18--99 ($43.3 \pm 12.3$ yrs), and \texttt{Tops} (10,048) and \texttt{Dresses} (6,145) dominate volume.
+
+\begin{table}[h!]
+\centering
+\caption{Dataset statistics (Cleaned Clothing Reviews, $n = 22{,}641$).}
+\scriptsize
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Raw $\rightarrow$ Clean rows & $23{,}486 \rightarrow \mathbf{22{,}641}$ (845 empty text dropped; \texttt{Rec.\ IND} dropped) \\
+Features by modality & 35 structured (3 num + 32 OHE) + 25,000 TF-IDF = 25,035 \\
+5-Star distribution & $1\star$: 821 (3.6\%), $2\star$: 1,549 (6.8\%), $3\star$: 2,823 (12.5\%), $4\star$: 4,908, $5\star$: 12,540 \\
+Age \& Feedback & Age $43.3 \pm 12.3$ yrs; Feedback $0\text{--}122$ (skew $= 6.38$) \\
+Text length \& vocab & Median 58--68 words/rating; 12,627 raw train words \\
+Stratified 70/15/15 & 15,848 train / 3,396 val / 3,397 test (\texttt{SEED = 42}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../figures/B3_eda_overview.png}
+\caption{(a) Skewed rating counts, (b) word length per rating, (c) age histogram, and (d) rating shares by department.}
+\end{figure}
+
+\section*{5. Methodology}
+\subsection*{5.1 Pipeline, Split \& Class Weighting}
+Inside \texttt{ColumnTransformer} fitted strictly on \texttt{X\_train} ($n = 15{,}848$ from stratified 70/15/15 split, \texttt{SEED = 42}), structured features apply median imputation + \texttt{StandardScaler} to \texttt{Age}, $\ln(1+\text{Feedback})$, and \texttt{review\_words} plus \texttt{OneHotEncoder} to \texttt{Division}, \texttt{Department}, and \texttt{Class} (35 cols); text applies 25k sublinear 1--2 gram \texttt{TfidfVectorizer} (retaining negations \textit{not}/\textit{too}/\textit{but}). Comparing \texttt{class\_weight=None} vs.\ \texttt{'balanced'} on \texttt{X\_val} lifted LogReg Macro-F1 from $0.4141 \rightarrow \mathbf{0.4969}$ (Table 2).
+
+\begin{table}[h!]
+\centering
+\caption{Validation class-weighting \& tuning summary ($n_{\text{val}} = 3{,}396$).}
+\scriptsize
+\begin{tabular}{llcc}
+\toprule
+\textbf{Model} & \textbf{Selected Settings} & \textbf{None F1} & \textbf{Bal.\ F1} \\
+\midrule
+\textbf{Multinom.\ LogReg} & \textbf{$C=1.0$, \texttt{'balanced'}} & 0.4141 & \textbf{0.4969} \\
+Linear SVM & $C=0.1$, \texttt{'balanced'}, L2 & 0.4427 & 0.4891 \\
+LightGBM & 220t, 31L, \texttt{'balanced'} & 0.4184 & 0.4442 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{6. Results and Analysis}
+\subsection*{6.1 5-Class Test, 3-Way Ablation \& 3-Class Re-Framing}
+Table 3 reports single-pass test metrics ($n = 3{,}397$) across models, modalities, and the 3-class re-framing (Figures 2--3). Per-class test recalls for winning Balanced LogReg are $1\star$: \textbf{0.4715}, $2\star$: \textbf{0.3319}, $3\star$: \textbf{0.4458}, $4\star$: \textbf{0.4803}, $5\star$: \textbf{0.7868} (vs.\ Unweighted $1\star$: 0.1057, $2\star$: 0.1207, $5\star$: 0.9320).
+
+\begin{table}[h!]
+\centering
+\caption{Test results: 5-class models, 3-way ablation, \& 3-class framing ($n = 3{,}397$).}
+\scriptsize
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model / Variant} & \textbf{Acc.} & \textbf{Mac-F1} & \textbf{W-F1} & \textbf{Ord.\ MAE} \\
+\midrule
+LogReg (Unweighted Ref) & 0.6512 & 0.3954 & 0.6145 & 0.4592 \\
+LightGBM (Balanced) & 0.6379 & 0.4755 & 0.6394 & 0.4407 \\
+Linear SVM (Balanced) & \textbf{0.6562} & 0.4834 & \textbf{0.6453} & \textbf{0.4283} \\
+\textbf{LogReg (Balanced, #1)} & 0.6353 & \textbf{0.4879} & 0.6442 & 0.4466 \\
+\midrule
+\textit{Abl:} Structured Only (35) & 0.2805 & 0.2028 & 0.3212 & 1.4713 \\
+\textit{Abl:} Text Only (25k) & 0.6353 & 0.4866 & 0.6444 & 0.4454 \\
+\textbf{\textit{Abl:} Combined (25,035)} & \textbf{0.6353} & \textbf{0.4879} & \textbf{0.6442} & \textbf{0.4466} \\
+\midrule
+\textbf{3-Class (Neg / Neu / Pos)} & \textbf{0.8207} & \textbf{0.6572} & \textbf{0.8329} & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../figures/B3_confusion_matrices.png}
+\caption{(a) $5\times 5$ test confusion matrix (82.2\% adjacent errors) and (b) $3\times 3$ sentiment matrix (82.1\% accuracy; recalls Neg 0.608, Neu 0.554, Pos 0.893).}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../figures/B3_ablation_and_reframing.png}
+\caption{(a) 3-way modality ablation and (b) 5-class vs.\ 3-class comparison.}
+\end{figure}
+
+\subsection*{6.2 Answering the Three Analysis Questions}
+\textbf{1. Adjacent confusion ($4\star$ vs.\ $5\star$):} Of 1,239 test errors, \textbf{1,019 (82.2\%)} are off by just $\pm 1$ star ($\text{Ordinal MAE} = 0.4466$), led by $5\star \rightarrow 4\star$ (334) and $4\star \rightarrow 5\star$ (220) = \textbf{44.7\% of all errors}. Inspection confirms \textbf{label ambiguity}, not pure model failure: enthusiastic zero-complaint reviews are routinely rated $4\star$ by strict raters and $5\star$ by generous raters.
+
+\textbf{2. Do structured features add beyond text?} Almost nothing: Structured-Only achieved just 0.2028 Macro-F1, and Combined ($0.4879$) edged Text-Only ($0.4866$) by only \textbf{+0.0013}. Once leaking \texttt{Recommended IND} is removed, fit/fabric satisfaction lives almost entirely in review prose rather than shopper age or department.
+
+\textbf{3. Business value of 3-class framing \& 3 misclassified examples:} Collapsing subjective $1\text{--}2\star$ and $4\text{--}5\star$ splits lifted Accuracy by \textbf{+18.54\%} ($63.53\% \rightarrow 82.07\%$) and Macro-F1 by \textbf{+0.1693} ($0.4879 \rightarrow 0.6572$), directly matching retail workflows (defect triage vs.\ sizing-guide review vs.\ promotion). Three test errors illustrate key failure modes: (i) \textit{True $4\star$, Pred $5\star$} (\textit{``love this dress! The large is perfect... rich color''})---pure praise with subjective $4\star$ label; (ii) \textit{True $3\star$, Pred $2\star$} (\textit{``wanted to love this shirt... really wrinkled... boxy''})---dense complaint terms outweighing lukewarm $3\star$; and (iii) \textit{True $2\star$, Pred $4\star$} (\textit{``Too sheer: great style and beautiful light fabric, but see-thru''})---positive adjectives masking a single fatal sheer-fabric flaw.
+
+\section*{7. Conclusion}
+Class-balanced TF-IDF linear classifiers effectively rank ordinal clothing sentiment ($\text{Ordinal MAE} = 0.43\text{--}0.45\star$), while 3-class sentiment re-framing resolves $4\star/5\star$ label noise to reach 82.1\% accuracy. Future work will fine-tune RoBERTa with ordinal regression loss to resolve contrastive \textit{``praise-but-flaw''} reviews.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity assistant) for \texttt{ColumnTransformer} scaffolding, plotting layout, and polishing report conciseness. Assisted code and text were verified by running \texttt{B3\_notebook.ipynb} top-to-bottom (\texttt{SEED = 42}) and cross-checking every confusion count and metric. I take full responsibility for this work.
+
+\section*{References}
+{\scriptsize
+[1] N.\ Brooks (\texttt{nicapotato}), ``Women's E-Commerce Clothing Reviews,'' Kaggle, 2018. \url{https://www.kaggle.com/datasets/nicapotato/womens-ecommerce-clothing-reviews}\\
+[2] F.\ Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, vol.\ 12, pp.\ 2825--2830, 2011.
+}
+
+\end{document}
