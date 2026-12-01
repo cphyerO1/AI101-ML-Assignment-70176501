@@ -7,7 +7,9 @@
 - **Citation:** S. Vidros, C. Kolias, G. Kambourakis, and L. Akoglu, "Automatic detection of online recruitment frauds: Characteristics, methods, and a public dataset," *Future Internet*, vol. 9, no. 1, p. 6, 2017.
 
 ## Local Files in `data/`
-- `fake_job_postings.csv` — Full EMSCAD dataset (17,880 rows).
+- `fake_job_postings.csv` — Full EMSCAD dataset (17,880 rows × 18 columns; 866 fraudulent postings = 4.84%).
+- `splits/train.csv` (`12,516` rows, 70%), `splits/val.csv` (`2,682` rows, 15%), & `splits/test.csv` (`2,682` rows, 15%) — Exact stratified split files exported automatically by `B1_notebook.ipynb` (`SEED = 42`).
+- *(Google Colab Note: If `B1_notebook.ipynb` is opened directly on Google Colab where `data/` is empty, Cell 2 automatically downloads EMSCAD and exports `data/splits/{train,val,test}.csv`.)*
 
 ## How to Download
 Option 1 — Kaggle CLI:
