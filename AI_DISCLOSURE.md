@@ -75,6 +75,16 @@ I verified this content by executing `C1_notebook.ipynb` end-to-end on a **Googl
 
 ---
 
+## Task C2 — Abstractive Summarisation of BBC News Articles
+
+I used **Google Gemini (Antigravity IDE Assistant)** for structuring PyTorch `Bi-GRU + BahdanauAttention` and `t5-small` fine-tuning loops, `ROUGE` evaluation and truncation-cost plotting cells, and formatting the two-column IEEE report layout. The following parts were generated or substantially assisted by AI:
+- Fixed-seed `EdinburghNLP/xsum` (`20k / 1k / 1k`) sampling, novel-bigram analysis, train-only `SentencePiece` BPE (`8,000` vocab), `Seq2SeqSummariser` (`400 -> 40` tokens) and 3-epoch `google-t5/t5-small` fine-tuning (`no_repeat_ngram_size = 3`), and diagnostic subplots in `C2_notebook.ipynb`, plus two-column LaTeX/PDF formatting in `C2_News_Summarisation/report/`.
+
+I verified this content by executing `C2_notebook.ipynb` end-to-end on a **Google Colab Tesla T4 GPU** (`SEED = 42`), manually reading 20 `Model 2` test summaries against their full source BBC articles to count factual hallucinations (`12 / 20`), and cross-checking every reported metric (`ROUGE-1/2/L`, generated lengths, loss curves, and repetition rates) against saved notebook outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+
+---
+
 ## Task C3 — Image Captioning with a CNN Encoder and an LSTM Decoder
 
 I used **Google Gemini (Antigravity IDE Assistant)** for structuring PyTorch `Merge` and `Show, Attend and Tell` spatial-attention modules, multi-reference `NLTK` BLEU evaluation, and formatting the two-column IEEE report layout. The following parts were generated or substantially assisted by AI:

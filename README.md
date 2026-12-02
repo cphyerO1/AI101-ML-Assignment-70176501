@@ -32,6 +32,22 @@
 
 ---
 
+## Summary of Held-Out Test Performance Across All Nine Tasks (`SEED = 42`)
+
+| Task ID | Modality & Dataset | Best Evaluated Model | Primary Held-Out Test Metrics |
+| :---: | :--- | :--- | :--- |
+| **A1** *(Graded)* | Numerical — UCI Breast Cancer (`n = 569`) | Tuned Logistic Regression (`C=0.1, balanced`) | **Recall = 0.9762**, **F1 = 0.9880**, **ROC-AUC = 0.9977**, Acc = 99.12% ($\tau=0.20 \rightarrow 1.000$ Recall) |
+| **A2** *(Bonus)* | Numerical — UCI Concrete (`n = 1,030`) | Tuned Gradient Boosting (`300t, d=4, lr=0.1`) | **RMSE = 4.0409 MPa**, **MAE = 2.7076 MPa**, **$R^2 = 0.9366$** |
+| **A3** *(Bonus)* | Numerical — UCI Dry Bean (`n = 13,611`) | Tuned RBF SVM (`C=25, gamma=0.1`) | **Macro-F1 = 0.9395**, Accuracy = 92.90%, Weighted-F1 = 0.9291 (`PCA k=8` keeps 100% Macro-F1) |
+| **B1** *(Graded)* | Mixed — EMSCAD Fake Jobs (`n = 17,880`) | LightGBM (`300t, 63L, balanced`, $\tau^*=0.29$) | **Fraud F1 = 0.8870**, **PR-AUC = 0.9529**, Precision = 0.9725 (`FP = 3`), Recall = 0.8154 |
+| **B2** *(Bonus)* | Mixed — WineEnthusiast (`n = 119,988` dedup.) | LightGBM (`280t, 63L`) & Ridge ($\alpha=3.0$) | **MAE = 1.0998 pts**, **RMSE = 1.4174 pts**, **$R^2 = 0.7899$** (`9,983` exact duplicates removed pre-split) |
+| **B3** *(Bonus)* | Mixed — Clothing Reviews (`n = 22,641`) | Balanced Multinomial LogReg (`C=1.0`) | 5-Class **Macro-F1 = 0.4879**, **Ordinal MAE = 0.4466 stars**; 3-Class **Acc = 82.07%, Macro-F1 = 0.6572** |
+| **C1** *(Bonus)* | Seq2Seq — OPUS-100 `en-ur` (`80k / 2k / 2k`) | Bi-GRU + Bahdanau ($k=4$) vs. `MarianMT` | Model 1 Beam-4: **3.65 sacreBLEU / 16.86 chrF** (`-17.7%` loops); `MarianMT`: **25.60 BLEU / 45.64 chrF** |
+| **C2** *(Graded)* | Seq2Seq — BBC `XSum` (`20k / 1k / 1k`) | 3-Epoch Fine-Tuned `t5-small` (`k=4, no_rep=3`) | **ROUGE-1 = 30.89**, **ROUGE-2 = 9.45**, **ROUGE-L = 23.84** (vs. `Lead-1` `16.15 / 1.53 / 11.88`) |
+| **C3** *(Bonus)* | Seq2Seq — `Flickr8k` (`6,000 / 1,000 / 1,091` imgs) | `ResNet-50` + Spatial Attention (`Show, Attend & Tell`) | 5-Ref **BLEU-1 = 62.10%**, **BLEU-2 = 44.70%**, **BLEU-3 = 31.78%**, **BLEU-4 = 22.21%** (Beam $k=5$) |
+
+---
+
 ## How to Reproduce & Run the Code
 
 ### 1. Clone the Repository & Install Dependencies

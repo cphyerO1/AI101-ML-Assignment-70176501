@@ -1,0 +1,121 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+\usepackage[margin=1.2cm,top=1.15cm,bottom=1.15cm]{geometry}
+\usepackage{times}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{hyperref}
+
+\setlength{\columnsep}{0.5cm}
+\captionsetup{font=footnotesize,labelfont=bf,skip=2pt}
+\hypersetup{colorlinks=true,urlcolor=blue,citecolor=black,linkcolor=black}
+
+\title{\vspace{-0.8cm}\large\textbf{Task C2: Abstractive Summarisation of BBC News Articles (XSum: Lead-1 vs.\ Bi-GRU + Attention vs.\ Fine-Tuned T5-Small)}\vspace{-0.2cm}}
+\author{\small Muhammad Qasim \quad|\quad Roll No.\ 70176501 \quad|\quad Section C \\
+\footnotesize Department of Intelligent Systems, The University of Lahore \quad|\quad Instructor: Dr.\ Muhammad Awais \\
+\footnotesize Repository: \url{https://github.com/cphyerO1/AI101-ML-Assignment-70176501}\vspace{-0.4cm}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section*{1. Introduction}
+Single-sentence news summarisation condenses multi-paragraph journalism into concise headlines for news aggregators and mobile readers. Unlike inverted-pyramid newspapers where the opening body sentence restates the headline, BBC \texttt{XSum} (\textit{Extreme Summarisation}) strips each article's bold introductory summary sentence as the target \texttt{summary}, leaving body text where $\mathbf{83.64\%}$ of reference bigrams are \textit{novel}. On fixed-seed subsets ($20{,}000$ train / $1{,}000$ validation / $1{,}000$ test, \texttt{SEED=42}; $0$ overlap) trained on a Google Colab Tesla T4 GPU, extractive \textbf{Lead-1} achieves only $16.15$ ROUGE-1 / $1.53$ ROUGE-2 / $11.88$ ROUGE-L, our from-scratch $15.73\text{M}$-parameter \textbf{2-layer Bi-GRU + Bahdanau Attention} model ($400\rightarrow 40$ BPE tokens) reaches $20.53 / 4.24 / 17.26$ (but suffers $85.6\%$ bigram repetition), and \textbf{3-epoch fine-tuned \texttt{t5-small}} ($60.51\text{M}$ params, Beam $k=4$, \texttt{no\_repeat\_ngram\_size=3}) achieves \textbf{30.89 ROUGE-1, 9.45 ROUGE-2, and 23.84 ROUGE-L} ($0.1\%$ trigram repetition), while manual auditing of $20$ summaries uncovers factual hallucinations in $\mathbf{12/20}$ ($60\%$).
+
+\section*{2. Problem Statement}
+Given a tokenised BBC news article $\mathbf{x}=(x_1,\dots,x_M)$, abstractive sequence-to-sequence learning models $P(\mathbf{y}\mid\mathbf{x})=\prod_{t=1}^{N} P(y_t\mid y_{<t},\mathbf{x})$ to generate a one-sentence summary $\mathbf{y}$ ($N \ll M$). Systems are evaluated on all $1{,}000$ test articles via Porter-stemmed \textbf{ROUGE-1}, \textbf{ROUGE-2}, and \textbf{ROUGE-L} ($F_1$), average generated word length, repetition rate, and factual faithfulness.
+
+\section*{3. Dataset Used}
+We use Hugging Face's \texttt{EdinburghNLP/xsum} [1] ($226{,}711$ BBC articles: $204{,}045$ train, $11{,}332$ validation, $11{,}334$ test). Removing empty stub rows ($28/5/1$) and sampling with \texttt{SEED=42} yields $20{,}000$ train, $1{,}000$ validation, and $1{,}000$ test articles ($0$ cross-split ID overlap).
+
+\section*{4. Dataset Statistics \& Novelty Analysis}
+Table~1 and Figure~1 summarise corpus statistics. Training articles average $374.37$ words (median $297.0$, P95 $931.0$) against $21.08$-word summaries (median $21.0$, P95 $30.0$), giving an extreme \textbf{18.87$\times$ mean compression ratio} (median $14.26\times$). Critically, $\mathbf{37.14\%}$ of reference unigrams and $\mathbf{83.64\%}$ of reference bigrams never appear in the article; only $17.06\%$ of summary words appear in \texttt{Lead-1}, whereas $45.80\%$ reside exclusively in body paragraphs $2..K$.
+
+\begin{table}[h!]
+\centering
+\caption{BBC XSum corpus statistics (\texttt{SEED=42}).}
+\scriptsize
+\begin{tabular}{lrr}
+\toprule
+\textbf{Property} & \textbf{Train (20,000)} & \textbf{Test (1,000)} \\
+\midrule
+Article words (Mean / Med / P95) & 374.4 / 297 / 931 & 386.1 / 298 / 914 \\
+Summary words (Mean / Med / P95) & 21.08 / 21 / 30 & 21.31 / 21 / 31 \\
+Compression ratio (Mean / Med) & 18.87$\times$ / 14.26$\times$ & 19.30$\times$ / 14.10$\times$ \\
+\textbf{Novel summary bigrams (\%)} & \textbf{83.64\%} & \textbf{83.52\%} \\
+Novel summary unigrams (\%) & 37.14\% & 36.94\% \\
+Ref words in Lead-1 vs.\ rest of body & 17.06\% / 45.80\% & 16.92\% / 46.14\% \\
+Articles $>400$ BPE tokens (truncated) & --- & 52.10\% ($521/1000$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../../figures/C2_eda_and_abstractive_stats.png}
+\caption{(a) Article lengths; (b) summary lengths; (c) novel summary bigrams (mean 83.6\%).}
+\end{figure}
+
+\section*{5. Methodology}
+\textbf{Baseline (Lead-1):} Extracts the opening sentence of \texttt{document}.
+\textbf{Model~1 (From-Scratch Bi-GRU + Bahdanau Attention [2], $15.73\text{M}$ params):} Using an $8{,}000$-subword \texttt{SentencePiece} BPE model fitted strictly on \texttt{df\_train}, articles are truncated to $400$ BPE tokens and summaries to $40$. A 2-layer Bi-GRU encoder ($\text{embed}=256$, $\text{hidden}=256\times 2=512$, dropout $0.30$) feeds additive Bahdanau attention ($\text{attn}=192$) and a 2-layer GRU decoder ($256$). Trained in FP16 ($\text{AdamW lr}=1.5\times 10^{-3}$, scheduled $\text{TF}=0.82\rightarrow 0.55$), early stopping ($\text{patience}=2$) restored \textbf{Epoch~8 ($\text{Val Loss}=4.7267$}, $10.36$ min on T4).
+\textbf{Model~2 (Fine-Tuned \texttt{t5-small} [3], $60.51\text{M}$ params):} Prepending \texttt{"summarize: "} ($512\rightarrow 48$ tokens), we fine-tune \texttt{google-t5/t5-small} for $3$ epochs in FP32 ($\text{AdamW lr}=3\times 10^{-4}$, $8\%$ cosine warmup; $42.11$ min), cutting Val Loss from $3.8927$ (Epoch~0) $\rightarrow \mathbf{2.4797}$ (Epoch~3), and decode via Beam Search ($k=4$, \texttt{no\_repeat\_ngram\_size=3}).
+
+\section*{6. Results and Analysis}
+Table~2 and Figures~2--4 report test results across all $1{,}000$ BBC articles.
+
+\begin{table}[h!]
+\centering
+\caption{Test ROUGE ($F_1$ \%), length, repetition \& truncation ($n=1{,}000$).}
+\scriptsize
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{System / Bucket} & \textbf{R-1} & \textbf{R-2} & \textbf{R-L} & \textbf{Words} & \textbf{Rep 2g/3g} \\
+\midrule
+Lead-1 Baseline & 16.15 & 1.53 & 11.88 & 20.03 & 4.6 / 0.4\% \\
+Model 1: Bi-GRU+Attn & 20.53 & 4.24 & 17.26 & 19.33 & 85.6 / 63.6\% \\
+\textbf{Model 2: Fine-Tuned T5} & \textbf{30.89} & \textbf{9.45} & \textbf{23.84} & \textbf{17.43} & \textbf{6.8 / 0.1\%} \\
+\midrule
+$\le 400$ BPE ($n=479$) R-L & \multicolumn{5}{c}{Lead-1: 11.68 \quad|\quad M1: \textbf{18.65} \quad|\quad M2: \textbf{25.37}} \\
+$> 400$ BPE ($n=521$) R-L & \multicolumn{5}{c}{Lead-1: 12.07 \quad|\quad M1: 15.99 ($-2.66$) \quad|\quad M2: 22.43} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../../figures/C2_loss_and_rouge_comparison.png}
+\caption{(a) Model 1 loss; (b) T5 fine-tuning loss; (c) test ROUGE-1/2/L.}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../../figures/C2_truncation_and_repetition.png}
+\caption{(a) Truncation ROUGE-L drop; (b) bigram/trigram repetition rates.}
+\end{figure}
+
+\begin{figure*}[t!]
+\centering
+\includegraphics[width=\textwidth]{../../figures/C2_summary_examples.png}
+\caption{Five held-out BBC XSum test examples comparing Excerpt (opening with Lead-1), Reference, Model 1, and Model 2.}
+\end{figure*}
+
+\textbf{1. Why Lead-1 fails on XSum ($16.15$ R-1, $1.53$ R-2):} Unlike CNN/DailyMail's inverted-pyramid leads, XSum removes the BBC reporter's standalone bold summary sentence, so \texttt{document} opens mid-narrative (e.g.\ Fig.~4 \#1 starts \textit{``Valentine, who had been suffering...''}, omitting his first name \textit{Anthony}, profession \textit{Actor}, age \textit{76}, and shows \textit{Colditz/Raffles}). Only $16.92\%$ of test reference words appear in Lead-1 while $83.52\%$ of reference bigrams are novel.
+\textbf{2. 20-summary hallucination audit ($\mathbf{12/20 = 60\%}$):} Reading \texttt{Test \#0..\#19} against their full BBC articles revealed $8/20$ ($40\%$) fully faithful summaries and $\mathbf{12/20}$ ($60\%$) containing unsupported facts: (i) \textbf{4 extrinsic hallucinations} driven by missing XSum lead entities (\textit{``Emma Watson''} for tennis player Heather Watson in \#11; \textit{``Irish jockey Michael Moore''} for Ryan Moore in \#3; invented \textit{``three-year contract''} in \#1; \textit{``shot in the head''} in \#10); and (ii) \textbf{8 intrinsic role/time conflations} (e.g.\ \#13 falsely states \textit{``A man who was convicted of rape has resigned as mayor''}, swapping the mayor with a taxi driver he vouched for; \#2 shifts a \texttt{14:00} fire to evening; \#12 fuses a 2014 ruling onto an active case).
+\textbf{3. Input truncation \& Model~1 repetition:} $52.1\%$ ($521/1{,}000$) of test articles exceed $400$ BPE tokens, stranding $10.25\%$ of grounded reference words after token $400$ and dropping Model~1 ROUGE-L by $\mathbf{-2.66}$ points ($18.65\rightarrow 15.99$; Model~2 drops $-2.94$ past $512$ tokens). Without coverage penalties or $n$-gram blocking, Model~1 exhibits severe \textbf{repetition in 85.6\% (2-gram) and 63.6\% (3-gram)} of outputs (\textit{``in a house in a house''}, Fig.~4 \#2--\#3) due to flat Bahdanau attention entropy over 400 tokens and greedy self-reinforcement, whereas Model~2's \texttt{no\_repeat\_ngram\_size=3} reduces trigram repeats to $\mathbf{0.1\%}$ (matching human $0.2\%$).
+
+\section*{7. Conclusion}
+Fine-tuning \texttt{t5-small} nearly doubles Lead-1 ROUGE-1 ($16.15\rightarrow 30.89$) and sextuples ROUGE-2 ($1.53\rightarrow 9.45$), yet XSum's extreme $19\times$ compression induces a $60\%$ entity/role hallucination rate requiring retrieval-grounded verification.
+
+\section*{AI Use Disclosure}
+I used Google Gemini (Antigravity assistant) for PyTorch Bahdanau/T5 fine-tuning boilerplate, Colab packaging, and IEEE formatting. All Tesla T4 runs (\texttt{SEED=42}), ROUGE scores, and the 20-article hallucination audit were verified by me against \texttt{C2\_notebook.ipynb}. I take full responsibility for this work.
+
+\begin{thebibliography}{9}
+\footnotesize
+\bibitem{narayan2018} S.\ Narayan, S.\ B.\ Cohen, and M.\ Lapata, ``Don't Give Me the Details, Just the Summary! (XSum),'' \textit{EMNLP}, pp.\ 1797--1807, 2018.
+\bibitem{bahdanau2015} D.\ Bahdanau, K.\ Cho, and Y.\ Bengio, ``NMT by Jointly Learning to Align and Translate,'' \textit{ICLR}, 2015.
+\bibitem{raffel2020} C.\ Raffel et al., ``Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer (T5),'' \textit{JMLR}, vol.\ 21, pp.\ 1--67, 2020.
+\end{thebibliography}
+
+\end{document}
